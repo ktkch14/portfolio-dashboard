@@ -305,7 +305,7 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
 
   <footer>
     データはこの端末の中だけで処理され、どこにも送信されません。<br>
-    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2026-12-31c<br>
+    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2026-12-31d<br>
     <button id="pwSet">パスコードを設定</button>
     <button id="pwRemove" hidden>パスコードを解除</button>
     <button id="lockNow" hidden>今すぐロック</button>
@@ -1691,7 +1691,7 @@ function showHint(html, keep) {
   if (!keep) hintT = setTimeout(() => { h.hidden = true; }, 6000);
 }
 const HINT_WAIT = "ボタンの近くに出た「<b>ペースト</b>」を押すと読み込みます";
-const HINT_BIG = "表が大きいと、iPhone ではクリップボードから読めないことがあります。Numbers の「共有 → 書き出す → CSV」でファイルに保存して、右上の「<b>CSV</b>」から選んでください。";
+const HINT_BIG = "iPhone の Numbers でコピーした表は、ブラウザからは読めない形式になっています（Mac の Numbers なら貼り付けで読めます）。iPhone では、Numbers の「… → 書き出す → CSV」で「ファイル」に保存して、右上の「<b>CSV</b>」から選んでください。";
 // HTML の表（iPhone の Numbers はコピーした表を HTML だけで渡すことがある）→ すべて "…" で囲んだ CSV
 function htmlTableToText(html) {
   const doc = new DOMParser().parseFromString(html, "text/html");   // 解析するだけ（スクリプトは動かない）
@@ -1746,7 +1746,7 @@ $("paste").addEventListener("click", async () => {
     if (!t || !t.trim()) throw new Error("empty");
   } catch (e) {
     const why = e && e.message === "timeout" ? "15秒たってもクリップボードを読めませんでした。" + HINT_BIG
-      : e && e.message === "empty" ? `クリップボードに読める形式がありませんでした${e.types && e.types.length ? `（${e.types.join("、").replace(/[<>&]/g, "")}）` : ""}。Numbers で表をコピーしてから押してください。下の欄に長押し →「ペースト」でも読み込めます。`
+      : e && e.message === "empty" ? `クリップボードに読める形式がありませんでした${e.types && e.types.length ? `（${e.types.join("、").replace(/[<>&]/g, "")}）` : ""}。` + HINT_BIG
       : "クリップボードを読めませんでした。下の欄に長押し →「ペースト」で貼り付けてください。";
     showHint(why, true);
     $("pastePanel").hidden = false;
