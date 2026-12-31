@@ -305,7 +305,7 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
 
   <footer>
     データはこの端末の中だけで処理され、どこにも送信されません。<br>
-    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2026-12-31b<br>
+    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2026-12-31c<br>
     <button id="pwSet">パスコードを設定</button>
     <button id="pwRemove" hidden>パスコードを解除</button>
     <button id="lockNow" hidden>今すぐロック</button>
@@ -1692,9 +1692,40 @@ function showHint(html, keep) {
 }
 const HINT_WAIT = "ボタンの近くに出た「<b>ペースト</b>」を押すと読み込みます";
 const HINT_BIG = "表が大きいと、iPhone ではクリップボードから読めないことがあります。Numbers の「共有 → 書き出す → CSV」でファイルに保存して、右上の「<b>CSV</b>」から選んでください。";
+// HTML の表（iPhone の Numbers はコピーした表を HTML だけで渡すことがある）→ すべて "…" で囲んだ CSV
+function htmlTableToText(html) {
+  const doc = new DOMParser().parseFromString(html, "text/html");   // 解析するだけ（スクリプトは動かない）
+  const tables = [...doc.querySelectorAll("table")];
+  if (!tables.length) return (doc.body && doc.body.textContent) || "";
+  const tb = tables.reduce((a, b) => (b.rows.length > a.rows.length ? b : a));
+  const q = (t) => '"' + t.replace(/"/g, '""') + '"';
+  return [...tb.rows].map(tr => {
+    const out = [];
+    for (const td of tr.cells) {
+      out.push(q(td.textContent.replace(/\u00a0/g, " ").replace(/\s*[\r\n]+\s*/g, " ").trim()));
+      for (let k = 1; k < (td.colSpan || 1); k++) out.push('""');
+    }
+    return out.join(",");
+  }).join("\n");
+}
+// クリップボードから文字を取り出す：プレーンテキストがなければ HTML の表を使う
+async function readClipboard() {
+  if (navigator.clipboard.read) {
+    const items = await navigator.clipboard.read();
+    const types = [];
+    for (const it of items) {
+      types.push(...it.types);
+      if (it.types.includes("text/plain")) { const t = await (await it.getType("text/plain")).text(); if (t && t.trim()) return t; }
+    }
+    for (const it of items) if (it.types.includes("text/html")) return htmlTableToText(await (await it.getType("text/html")).text());
+    const e = new Error("empty"); e.types = types; throw e;
+  }
+  return navigator.clipboard.readText();
+}
 // 貼った文字を読み込む：結果（行数・列数）か、読めなかった理由を必ず表示する
 async function ingestPasted(t) {
-  const lines = t.split(/\r?\n/).filter(l => l.trim()).length, cols = (t.split(/\r?\n/)[0] || "").split("\t").length;
+  const lines = t.split(/\r?\n/).filter(l => l.trim()).length;
+  const first = t.split(/\r?\n/)[0] || "", cols = first.includes("\t") ? first.split("\t").length : first.split('","').length;
   showHint(`読み込み中…（${lines.toLocaleString()}行・${cols}列）`, true);
   await new Promise(r => setTimeout(r, 30));   // 案内を先に画面に出す
   try {
@@ -1711,11 +1742,11 @@ $("paste").addEventListener("click", async () => {
   let t;
   try {
     // 15秒たっても読めなければあきらめる（大きな表で iPhone の読み取りが終わらないことがある）
-    t = await Promise.race([navigator.clipboard.readText(), new Promise((_, ng) => setTimeout(() => ng(new Error("timeout")), 15000))]);
+    t = await Promise.race([readClipboard(), new Promise((_, ng) => setTimeout(() => ng(new Error("timeout")), 15000))]);
     if (!t || !t.trim()) throw new Error("empty");
   } catch (e) {
     const why = e && e.message === "timeout" ? "15秒たってもクリップボードを読めませんでした。" + HINT_BIG
-      : e && e.message === "empty" ? "クリップボードが空でした。Numbers で表をコピーしてから押してください。下の欄に長押し →「ペースト」でも読み込めます。"
+      : e && e.message === "empty" ? `クリップボードに読める形式がありませんでした${e.types && e.types.length ? `（${e.types.join("、").replace(/[<>&]/g, "")}）` : ""}。Numbers で表をコピーしてから押してください。下の欄に長押し →「ペースト」でも読み込めます。`
       : "クリップボードを読めませんでした。下の欄に長押し →「ペースト」で貼り付けてください。";
     showHint(why, true);
     $("pastePanel").hidden = false;
@@ -1726,8 +1757,13 @@ $("paste").addEventListener("click", async () => {
   await ingestPasted(t);
 });
 const pasteText = (ev) => {
-  const t = ev.clipboardData && ev.clipboardData.getData("text/plain");
-  if (!t || !t.trim()) { showHint("貼り付けた内容に文字がありませんでした。" + HINT_BIG); return; }
+  const cd = ev.clipboardData;
+  let t = cd && cd.getData("text/plain");
+  if ((!t || !t.trim()) && cd) { const h = cd.getData("text/html"); if (h && h.trim()) t = htmlTableToText(h); }
+  if (!t || !t.trim()) {
+    const types = cd ? [...cd.types].join("、").replace(/[<>&]/g, "") : "";
+    showHint(`貼り付けた内容に読める形式がありませんでした${types ? `（${types}）` : ""}。` + HINT_BIG); return;
+  }
   ev.preventDefault();
   $("pastePanel").hidden = true;
   ingestPasted(t);
