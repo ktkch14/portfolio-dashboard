@@ -160,7 +160,7 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
       <button class="btn ghost" id="clearTop">消去</button>
     </div>
   </header>
-  <p class="hint" id="pasteHint" hidden>ボタンの近くに出た「<b>ペースト</b>」を押すと読み込みます</p>
+  <p class="hint" id="pasteHint" hidden></p>
   <div class="status" id="status"></div>
 
   <section class="card" id="lockPanel" hidden>
@@ -305,7 +305,7 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
 
   <footer>
     データはこの端末の中だけで処理され、どこにも送信されません。<br>
-    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2026-12-31a<br>
+    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2026-12-31b<br>
     <button id="pwSet">パスコードを設定</button>
     <button id="pwRemove" hidden>パスコードを解除</button>
     <button id="lockNow" hidden>今すぐロック</button>
@@ -1672,37 +1672,65 @@ function ingest(texts) {
     w.append(el("b", {}, "表として読み込めませんでした"),
       el("div", {}, "見出しの行を含めて、表全体を選んでコピーしてください（表をタップ → 左上の ○ をタップ → コピー）。"));
     $("msg").replaceChildren(w);
-    return;
+    return false;
   }
   persist(); rebuild();
   if (got.length) $("status").textContent = `「${got.map(k => TABLE_LABEL[k]).join("」「")}」を更新しました。　` + $("status").textContent;
+  return true;
 }
 
 /* 貼り付け：クリップボードを直接読む。読めないとき（許可なし等）は貼り付け欄を出す */
 // 貼り付け：ボタン →（Safari が出す）吹き出しの「ペースト」の2タップで読み込む。
 // 吹き出しを待っている間は案内を出す。読めなかったとき（吹き出しを閉じた等）だけ入力欄を開く
 // （先に入力欄を開くと、iPhone ではキーボードが出て吹き出しが消えることがあるため）
+// 読み込みの結果を、ボタンの下の案内欄に数秒出す（反応がないように見えないように）
+let hintT;
+function showHint(html, keep) {
+  clearTimeout(hintT);
+  const h = $("pasteHint"); h.innerHTML = html; h.hidden = false;
+  if (!keep) hintT = setTimeout(() => { h.hidden = true; }, 6000);
+}
+const HINT_WAIT = "ボタンの近くに出た「<b>ペースト</b>」を押すと読み込みます";
+const HINT_BIG = "表が大きいと、iPhone ではクリップボードから読めないことがあります。Numbers の「共有 → 書き出す → CSV」でファイルに保存して、右上の「<b>CSV</b>」から選んでください。";
+// 貼った文字を読み込む：結果（行数・列数）か、読めなかった理由を必ず表示する
+async function ingestPasted(t) {
+  const lines = t.split(/\r?\n/).filter(l => l.trim()).length, cols = (t.split(/\r?\n/)[0] || "").split("\t").length;
+  showHint(`読み込み中…（${lines.toLocaleString()}行・${cols}列）`, true);
+  await new Promise(r => setTimeout(r, 30));   // 案内を先に画面に出す
+  try {
+    const ok = ingest([t]);
+    showHint(ok ? `読み込みました（${lines.toLocaleString()}行・${cols}列）` : `表として読み込めませんでした（${lines.toLocaleString()}行・${cols}列を受け取りました）`);
+  } catch (e) {
+    const esc = (x) => String(x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    showHint(`読み込み中にエラーが起きました：${esc(e && e.message || e)}`);
+  }
+}
 $("paste").addEventListener("click", async () => {
   $("pastePanel").hidden = true;
-  $("pasteHint").hidden = false;
+  showHint(HINT_WAIT, true);
+  let t;
   try {
-    const t = await navigator.clipboard.readText();
+    // 15秒たっても読めなければあきらめる（大きな表で iPhone の読み取りが終わらないことがある）
+    t = await Promise.race([navigator.clipboard.readText(), new Promise((_, ng) => setTimeout(() => ng(new Error("timeout")), 15000))]);
     if (!t || !t.trim()) throw new Error("empty");
-    ingest([t]);
-  } catch {
+  } catch (e) {
+    const why = e && e.message === "timeout" ? "15秒たってもクリップボードを読めませんでした。" + HINT_BIG
+      : e && e.message === "empty" ? "クリップボードが空でした。Numbers で表をコピーしてから押してください。下の欄に長押し →「ペースト」でも読み込めます。"
+      : "クリップボードを読めませんでした。下の欄に長押し →「ペースト」で貼り付けてください。";
+    showHint(why, true);
     $("pastePanel").hidden = false;
     $("pasteBox").value = "";
-    $("pasteBox").focus();
-  } finally {
-    $("pasteHint").hidden = true;
+    if (!(e && e.message === "timeout")) $("pasteBox").focus();
+    return;
   }
+  await ingestPasted(t);
 });
 const pasteText = (ev) => {
   const t = ev.clipboardData && ev.clipboardData.getData("text/plain");
-  if (!t || !t.trim()) return;
+  if (!t || !t.trim()) { showHint("貼り付けた内容に文字がありませんでした。" + HINT_BIG); return; }
   ev.preventDefault();
   $("pastePanel").hidden = true;
-  ingest([t]);
+  ingestPasted(t);
 };
 $("pasteBox").addEventListener("paste", (ev) => { ev.stopPropagation(); pasteText(ev); });
 // 画面のどこでも ⌘V で読み込む（パスコード入力中などの入力欄は除く）
