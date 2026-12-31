@@ -1,0 +1,1825 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<!-- 外部への通信を禁止（データはこの端末のブラウザの中だけに残る） -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ポートフォリオ">
+<meta name="theme-color" content="#f4f4f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<title>ポートフォリオ</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f4f4f2;
+  --surface-1: #fcfcfb;
+  --text-primary: #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted: #77766f;
+  --line: #e4e4e1;
+  --axis: #8a8f98;
+  --chip: #ecebe7;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+  --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
+  --pos: #2a78d6; --neg: #e34948; --up: #138a5a;
+  --warn: #fab219;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #111110;
+    --surface-1: #1a1a19;
+    --text-primary: #f0efec;
+    --text-secondary: #c3c2b7;
+    --text-muted: #97968e;
+    --line: #2e2e2c;
+    --axis: #6d6c66;
+    --chip: #2a2a28;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+    --s5: #d55181; --s6: #0ca30c; --s7: #9085e9; --s8: #e66767;
+    --pos: #3987e5; --neg: #e66767; --up: #3cc28a;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--page); color: var(--text-primary);
+  font-family: -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", system-ui, sans-serif;
+  font-size: 15px; line-height: 1.5; -webkit-text-size-adjust: 100%;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+main { max-width: 760px; margin: 0 auto; padding: 16px 14px 48px; }
+header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+h1 { font-size: 22px; margin: 0; letter-spacing: .02em; }
+.asof { color: var(--text-secondary); font-size: 13px; }
+.btn {
+  appearance: none; border: 0; border-radius: 10px; padding: 9px 14px; font: inherit; font-size: 14px; font-weight: 600;
+  background: var(--text-primary); color: var(--surface-1); cursor: pointer; display: inline-block;
+}
+.btn.ghost { background: var(--chip); color: var(--text-primary); }
+.filters { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 14px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  appearance: none; border: 0; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px;
+  background: var(--chip); color: var(--text-primary); cursor: pointer;
+}
+.chip[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); font-weight: 600; }
+.card { background: var(--surface-1); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+.card h2 { font-size: 16px; margin: 0 0 12px; }
+.card h2 small { font-weight: 400; color: var(--text-secondary); font-size: 12px; margin-left: 6px; }
+.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.kpi { background: var(--surface-1); border-radius: 16px; padding: 14px; min-width: 0; }
+.kpi.hero { grid-column: 1 / -1; }
+.kpi .lbl { font-size: 12px; color: var(--text-secondary); }
+.kpi .val { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.kpi.hero .val { font-size: 34px; }
+.kpi .sub { font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.pos { color: var(--up); }
+.up::before { content: "▲ "; font-size: .7em; vertical-align: .1em; }
+.down::before { content: "▼ "; font-size: .7em; vertical-align: .1em; }
+.chart { position: relative; touch-action: pan-y; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tip {
+  position: absolute; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 12px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.14); white-space: nowrap; display: none; z-index: 5;
+}
+.tip .t { color: var(--text-secondary); margin-bottom: 4px; }
+.tip .r { display: flex; align-items: center; gap: 6px; }
+.tip .r b { font-variant-numeric: tabular-nums; font-size: 13px; }
+.tip .r span { color: var(--text-secondary); }
+.key { display: inline-block; width: 12px; height: 3px; border-radius: 2px; flex: none; }
+.legend { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-top: 6px; }
+.legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.alloc { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 16px; align-items: center; }
+@media (max-width: 520px) { .alloc { grid-template-columns: 1fr; } .alloc .chart { max-width: 230px; margin: 0 auto; } }
+table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 600; color: var(--text-secondary); font-size: 12px; padding: 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.n, th.n { text-align: right; white-space: nowrap; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.muted { color: var(--text-muted); font-size: 12px; }
+.wx { font-size: 20px; line-height: 1; }
+.dayrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 6px; font-size: 18px; font-variant-numeric: tabular-nums; }
+.dayrow .lbl { font-size: 13px; }
+.dayrow .wx { font-size: 26px; }
+details.day { border-bottom: 1px solid var(--line); }
+details.day > summary { display: grid; grid-template-columns: 1fr auto auto; gap: 0 10px; padding: 8px 2px; cursor: pointer; list-style: none; font-size: 13px; font-variant-numeric: tabular-nums; }
+details.day > summary::-webkit-details-marker { display: none; }
+details.day > summary .d { font-weight: 600; }
+details.day > summary .d::before { content: "▸ "; color: var(--text-muted); }
+details.day[open] > summary .d::before { content: "▾ "; }
+details.day > summary .n { text-align: right; }
+details.day > summary .sub { color: var(--text-secondary); grid-column: 2 / 4; font-size: 12px; }
+details.day > summary .neg { color: var(--neg, #d03b3b); }
+details.day > .scroll, details.day > p { padding: 0 0 10px; }
+.wx-legend { margin-top: 8px; font-size: 13px; }
+.wx-legend summary { cursor: pointer; color: var(--text-secondary); }
+td.b { font-weight: 700; }
+.hint { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: var(--surface-1); font-size: 14px; text-align: right; }
+.neg { color: var(--neg); }
+.plrow { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.plrow:last-child { border-bottom: 0; }
+.plrow .nm { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plrow .v { font-size: 13px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.plrow .track { grid-column: 1 / -1; position: relative; height: 10px; }
+.plrow .zero { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--axis); }
+.plrow .bar { position: absolute; top: 0; height: 10px; }
+details summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; padding: 4px 0; }
+.targets { display: grid; grid-template-columns: 1fr 90px; gap: 6px 10px; align-items: center; margin-top: 8px; font-size: 14px; }
+.targets input { font: inherit; font-size: 16px; width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--page); color: var(--text-primary); text-align: right; }
+.warn { border-left: 4px solid var(--warn); padding: 10px 12px; background: var(--surface-1); border-radius: 10px; margin-bottom: 10px; font-size: 13px; }
+.warn b { display: block; }
+.warn b::before { content: "⚠️ "; }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+textarea { width: 100%; font: inherit; font-size: 16px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--page); color: var(--text-primary); }
+.status { font-size: 12px; color: var(--text-secondary); margin: -4px 0 12px; }
+.empty { text-align: center; padding: 30px 16px; }
+.empty p { color: var(--text-secondary); }
+.empty ol { text-align: left; display: inline-block; color: var(--text-secondary); font-size: 14px; }
+footer { color: var(--text-muted); font-size: 12px; text-align: center; margin-top: 20px; }
+#lockPanel input { display: block; width: 100%; font: inherit; font-size: 16px; padding: 10px; margin-top: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--page); color: var(--text-primary); }
+.linklike { appearance: none; border: 0; background: none; color: var(--text-secondary); text-decoration: underline; font: inherit; font-size: 13px; cursor: pointer; padding: 0; }
+footer button { appearance: none; border: 0; background: none; color: var(--text-secondary); text-decoration: underline; font: inherit; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>ポートフォリオ</h1>
+      <div class="asof" id="asof"></div>
+    </div>
+    <div class="btns">
+      <button class="btn" id="paste">貼り付けて読み込む</button>
+      <label class="btn ghost" for="file">CSV</label>
+      <input id="file" type="file" multiple accept=".csv,.tsv,.txt,.zip,text/csv,text/plain,application/zip" hidden>
+      <button class="btn ghost" id="clearTop">消去</button>
+    </div>
+  </header>
+  <p class="hint" id="pasteHint" hidden>ボタンの近くに出た「<b>ペースト</b>」を押すと読み込みます</p>
+  <div class="status" id="status"></div>
+
+  <section class="card" id="lockPanel" hidden>
+    <h2 id="lockTitle">パスコードを入力</h2>
+    <p class="muted" id="lockMsg"></p>
+    <input type="password" id="pw1" autocomplete="current-password" placeholder="パスコード">
+    <input type="password" id="pw2" autocomplete="new-password" placeholder="確認のためもう一度" hidden>
+    <div class="btns" style="margin-top:10px">
+      <button class="btn" id="lockOk">OK</button>
+      <button class="btn ghost" id="lockCancel">キャンセル</button>
+    </div>
+    <p><button class="linklike" id="lockForgot">パスコードを忘れた（保存データを消去して、貼り付け直す）</button></p>
+  </section>
+
+  <section class="card" id="pastePanel" hidden>
+    <h2>ここに貼り付け</h2>
+    <textarea id="pasteBox" rows="4" placeholder="ここに貼り付け（Macは ⌘V、iPhoneは長押し →「ペースト」）"></textarea>
+    <p class="muted">貼り付けると自動で読み込みます。</p>
+    <button class="btn ghost" id="pasteClose">閉じる</button>
+  </section>
+  <div id="msg"></div>
+
+  <section id="empty" class="card empty">
+    <p>Numbersの「記録」の表をコピーして読み込むと、グラフが表示されます。</p>
+    <ol>
+      <li>Numbersで表をタップし、左上の ○ をタップして表全体を選択 → コピー</li>
+      <li>右上の「貼り付けて読み込む」をタップ</li>
+    </ol>
+    <p class="muted">CSVで書き出したファイルは「CSV」ボタンから読み込めます。</p>
+    <p><button class="btn ghost" id="sample">サンプルで試す</button></p>
+  </section>
+
+  <div id="dash" hidden>
+    <div class="filters">
+      <div class="chips" id="f-who" role="group" aria-label="名義"></div>
+      <div class="chips" id="f-inst" role="group" aria-label="金融機関"></div>
+      <div class="chips" id="f-kubun" role="group" aria-label="口座区分"></div>
+      <div class="chips" id="range" role="group" aria-label="期間">
+        <button class="chip" data-m="1">1か月</button>
+        <button class="chip" data-m="3">3か月</button>
+        <button class="chip" data-m="12">1年</button>
+        <button class="chip" data-m="0" aria-pressed="true">全期間</button>
+      </div>
+    </div>
+
+    <div class="kpis" id="kpis"></div>
+
+    <section class="card" id="perCard" hidden>
+      <h2>期間別の増減<small id="perDate"></small></h2>
+      <div class="scroll" id="perTable"></div>
+      <details class="wx-legend">
+        <summary>天気マークの基準</summary>
+        <div class="scroll" id="perLegend"></div>
+        <p class="muted">増減＝期間の終わり（途中の期間は最新の記録日）の資産額 − 前の期間の終わりの資産額。入金・買い増し・売却も含みます。期間の終わりに記録がないときは、その日以前で一番新しい記録を使います。</p>
+      </details>
+    </section>
+
+    <section class="card" id="weekCard" hidden>
+      <h2>期間ごとの増減<small id="spanNote"></small></h2>
+      <div class="chips" id="spanMode" role="group" aria-label="期間の単位" style="margin-bottom:8px">
+        <button class="chip" aria-pressed="true" data-v="day">日</button><button class="chip" aria-pressed="false" data-v="week">週</button><button class="chip" aria-pressed="false" data-v="month">月</button><button class="chip" aria-pressed="false" data-v="quarter">四半期</button><button class="chip" aria-pressed="false" data-v="half">半期</button><button class="chip" aria-pressed="false" data-v="year">年</button>
+      </div>
+      <div class="scroll" id="weekTable"></div>
+    </section>
+
+    <section class="card" id="dayCard" hidden>
+      <h2>資産の前日比（直近1か月の明細）<small>値動き＝入金・売買を除いた増減</small></h2>
+      <p class="muted" id="dayNote"></p>
+      <div class="scroll" id="dayTable"></div>
+    </section>
+
+    <section class="card" id="usCard" hidden>
+      <h2>米国株ファンドの目安<small>S&amp;P500の前日比＋ドル円の前日比</small></h2>
+      <div class="kpis" id="usKpis" style="margin-bottom:8px"></div>
+      <p class="muted" id="usNote"></p>
+      <div class="scroll" id="usTable"></div>
+    </section>
+
+    <section class="card">
+      <h2>評価額の推移<small>元本＝投資の取得額＋預金</small></h2>
+      <div class="chart" id="line"></div>
+      <div class="legend" id="lineLegend"></div>
+    </section>
+
+    <section class="card">
+      <h2>資産配分</h2>
+      <div class="alloc">
+        <div class="chart" id="donut"></div>
+        <div id="allocTable"></div>
+      </div>
+      <details id="targetBox">
+        <summary>目標比率を設定（リバランス額を表示）</summary>
+        <div class="targets" id="targets"></div>
+        <p class="muted" id="targetSum"></p>
+      </details>
+    </section>
+
+    <section class="card" id="g-who">
+      <h2>名義別</h2>
+      <div class="scroll" id="t-who"></div>
+    </section>
+
+    <section class="card" id="g-inst">
+      <h2>金融機関別</h2>
+      <div class="scroll" id="t-inst"></div>
+    </section>
+
+    <section class="card" id="g-kubun">
+      <h2>口座区分別<small>NISAの枠など</small></h2>
+      <div class="chips" id="kMode" role="group" aria-label="グラフの値" style="margin-bottom:8px">
+        <button class="chip" aria-pressed="true" data-v="value">評価額</button><button class="chip" aria-pressed="false" data-v="cost">元本</button><button class="chip" aria-pressed="false" data-v="pl">含み損益</button>
+      </div>
+      <div class="chart" id="kline"></div>
+      <div class="legend" id="klineLegend"></div>
+      <div class="scroll" id="t-kubun"></div>
+    </section>
+
+    <section class="card">
+      <h2>銘柄別の損益<small>取得額との差（含み損益）</small></h2>
+      <div id="plBars"></div>
+    </section>
+
+    <section class="card">
+      <h2>保有一覧<small id="holdDate"></small></h2>
+      <div class="scroll" id="holdTable"></div>
+    </section>
+
+    <section class="card" id="mktCard">
+      <h2>市場の動き<small>期間の初日＝100</small></h2>
+      <div class="chart" id="mkt"></div>
+      <div class="legend" id="mktLegend"></div>
+      <div class="scroll" id="mktTable" style="margin-top:10px"></div>
+    </section>
+
+    <section class="card">
+      <details>
+        <summary>推移を表で見る</summary>
+        <div class="scroll" id="histTable"></div>
+      </details>
+    </section>
+  </div>
+
+  <footer>
+    データはこの端末の中だけで処理され、どこにも送信されません。<br>
+    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2026-12-31a<br>
+    <button id="pwSet">パスコードを設定</button>
+    <button id="pwRemove" hidden>パスコードを解除</button>
+    <button id="lockNow" hidden>今すぐロック</button>
+    <button id="clear">保存したデータを消去</button>
+    <button id="sample2">サンプルを表示（保存しない）</button>
+  </footer>
+</main>
+
+<script>
+"use strict";
+/* =====================================================================
+   設定
+   ===================================================================== */
+// 資産クラスの色は固定順（8色）。「その他」と一覧にない分類はグレー
+const CLASS_ORDER = ["国内株式", "先進国株式", "新興国株式", "債券", "REIT", "金", "現金", "保険"];
+const INDICATOR_KINDS = ["指標", "為替", "指数"];
+// 残高（円）を直接入れる種類：空欄の日は直前の残高が続く。損益には含めない
+const DEPOSIT_KINDS = ["預金", "保険", "その他資産"];
+// 価格シートの保有の列：今は「銘柄・取得単価」「銘柄・数量」「銘柄・売却額（受取額の累計）」。
+// 旧形式の「銘柄・取得額」「銘柄・売却益（累計）」も読める。家族で同じ銘柄を持つときは「銘柄・数量・妻」
+// 取得単価があれば 取得額＝数量×取得単価÷単位 で計算する（取得額の列は旧形式）
+const HOLD_RE = /^(.+?)・(数量|取得単価|取得額|売却益|売却額)(?:・(.+))?$/;
+const HOLD_FIELD = { "数量": "qty", "取得単価": "avg", "取得額": "cost", "売却益": "gain", "売却額": "proceeds" };
+const META_LABELS = ["集計", "種類", "資産クラス", "単位", "名義", "説明", "金融機関", "口座区分", "設定", "メモ"];   // 「設定」は表示用（読み飛ばす）
+const NO_INST = "未設定";
+const EXCLUDED = "集計対象外";   // 3行目「集計」が集計対象外の列：値は入っているが合計に含めない（引き落とし予定額など）
+const UNUSED = "未使用";   // 種類が「未使用」の列は読み飛ばす（使わない列は値を消さずに「未使用」を選ぶ）
+// 集計の切り口（名義・金融機関・口座区分）。保有はこの3つの組み合わせごとに集計する
+const DIMS = [
+  { id: "who", label: "名義", all: "全員" },
+  { id: "inst", label: "金融機関", all: "すべて" },
+  { id: "kubun", label: "口座区分", all: "すべて" },
+];
+// Numbers 側で自動計算している列（確認用）。ダッシュボードは自前で計算するので読み飛ばす
+const CALC_RE = /^合計・|・(価格|単位|評価額|含み損益)(・.+)?$/;
+const LS = { prices: "pf2.prices", master: "pf2.master", trades: "pf2.trades", targets: "pf2.targets" };
+const TABLE_LABEL = { prices: "記録", master: "銘柄リスト（旧形式）", trades: "取引（旧形式）" };
+const $ = (id) => document.getElementById(id);
+const SVGNS = "http://www.w3.org/2000/svg";
+
+/* =====================================================================
+   書式・DOM ヘルパー
+   ===================================================================== */
+const yen = (n) => "¥" + Math.round(n).toLocaleString("ja-JP");
+const sYen = (n) => (n > 0.5 ? "+" : n < -0.5 ? "−" : "") + "¥" + Math.abs(Math.round(n)).toLocaleString("ja-JP");
+const pct = (x, d = 1) => (x * 100).toFixed(d) + "%";
+const sPct = (x, d = 1) => { const t = Math.abs(x * 100).toFixed(d), z = +t === 0; return (z ? "" : x > 0 ? "+" : "−") + t + "%"; };
+const man = (n) => Math.abs(n) >= 1e8 ? (n / 1e8).toFixed(2).replace(/\.?0+$/, "") + "億"
+  : Math.round(n / 1e4).toLocaleString("ja-JP") + "万";
+const numf = (n) => n.toLocaleString("ja-JP", { maximumFractionDigits: 2 });
+const WDAY = "日月火水木金土";
+const dlabelW = (d) => { const [y, mo, dd] = d.split("-").map(Number); return `${dlabel(d)}（${WDAY[new Date(y, mo - 1, dd).getDay()]}）`; };
+const dlabel = (d) => d.replace(/^(\d{4})-(\d{2})-(\d{2})$/, (_, y, m, dd) => `${y}/${+m}/${+dd}`);
+
+function el(tag, attrs = {}, text) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  return e;
+}
+function sv(tag, attrs = {}, text) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  return e;
+}
+function table(heads, rows, numCols) {
+  const t = el("table"), th = el("thead"), hr = el("tr");
+  heads.forEach((h, i) => hr.append(el("th", { class: numCols.includes(i) ? "n" : "" }, h)));
+  th.append(hr); t.append(th);
+  const tb = el("tbody");
+  for (const cells of rows) {
+    const tr = el("tr");
+    cells.forEach((c, i) => {
+      if (c instanceof Node) { const td = el("td", { class: numCols.includes(i) ? "n" : "" }); td.append(c); tr.append(td); }
+      else if (c && typeof c === "object") tr.append(el("td", { class: (numCols.includes(i) ? "n " : "") + (c.cls || "") }, c.text));
+      else tr.append(el("td", { class: numCols.includes(i) ? "n" : "" }, c ?? ""));
+    });
+    tb.append(tr);
+  }
+  t.append(tb);
+  return t;
+}
+function swatchName(color, name, sub) {
+  const f = document.createDocumentFragment();
+  const sw = el("span", { class: "sw" }); sw.style.background = color;
+  f.append(sw, document.createTextNode(name));
+  if (sub) f.append(el("div", { class: "muted" }, sub));
+  return f;
+}
+const classColor = (cls) => { const i = CLASS_ORDER.indexOf(cls); return i >= 0 ? `var(--s${i + 1})` : "var(--axis)"; };
+
+/* =====================================================================
+   ファイル読み込み（CSV / TSV / zip、UTF-8 / Shift_JIS）
+   ===================================================================== */
+function decode(buf) {
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+  catch { return new TextDecoder("shift_jis").decode(buf); }
+}
+async function unzip(buf) {
+  const dv = new DataView(buf);
+  let e = buf.byteLength - 22;
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error("zipファイルを読めませんでした。");
+  const n = dv.getUint16(e + 10, true);
+  let p = dv.getUint32(e + 16, true);
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+    const lho = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(new Uint8Array(buf, p + 46, nl));
+    p += 46 + nl + xl + cl;
+    if (name.endsWith("/") || name.includes("__MACOSX") || !/\.(csv|tsv|txt)$/i.test(name)) continue;
+    const start = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+    const data = new Uint8Array(buf, start, csize);
+    let bytes;
+    if (method === 0) bytes = data.slice().buffer;
+    else if (method === 8) bytes = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer();
+    else continue;
+    out.push({ name, text: decode(bytes) });
+  }
+  return out;
+}
+function parseDelimited(text) {
+  text = text.replace(/^﻿/, "");
+  const sample = text.slice(0, 4000);
+  const delim = [",", "\t", ";"].map(d => [d, sample.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const rows = []; let row = [], f = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
+      else f += c;
+    } else if (c === '"') q = true;
+    else if (c === delim) { row.push(f); f = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(f); rows.push(row); row = []; f = "";
+    } else f += c;
+  }
+  if (f !== "" || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+function num(s) {
+  if (s == null) return NaN;
+  s = String(s).trim().replace(/[¥￥円,，\s+＋]/g, "").replace(/[−–―]/g, "-")
+    .replace(/[０-９．]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+  if (s === "" || s === "-") return NaN;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : NaN;
+}
+function normDate(s) {
+  const m = String(s ?? "").match(/(\d{4})\s*[\/\-.年]\s*(\d{1,2})\s*[\/\-.月]\s*(\d{1,2})/);
+  return m ? `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : null;
+}
+// 見出しセルは1行目だけを名前として使う（説明文が改行で続いていてもよい）
+const cleanName = (s) => (String(s ?? "").split(/\r?\n/).map(t => t.replace(/[\s　]+/g, " ").trim()).find(Boolean) || "");
+
+function classify(text) {
+  const rows = parseDelimited(text);
+  // 見出しのセルが「ちょうどその言葉」の行があるかで判定（説明文に言葉が含まれていても誤判定しない）
+  if (findHeader(rows, ["銘柄", "数量", /^(区分|売買)$/]) >= 0) return { kind: "trades", text };
+  if (findHeader(rows, ["銘柄", "種類"]) >= 0) return { kind: "master", text };
+  return { kind: "prices", text };
+}
+
+/* =====================================================================
+   表の解釈
+   ===================================================================== */
+function findHeader(rows, names) {
+  for (let i = 0; i < Math.min(rows.length, 10); i++) {
+    const h = rows[i].map(cleanName);
+    if (names.every(n => h.some(x => n instanceof RegExp ? n.test(x) : x === n))) return i;
+  }
+  return -1;
+}
+
+// 価格表：行＝日付、列＝銘柄（今のNumbersの形そのまま）
+function parsePrices(text) {
+  const rows = parseDelimited(text);
+  const ncol = Math.max(...rows.map(r => r.length));
+  let dateCol = -1, best = 0;
+  for (let c = 0; c < ncol; c++) {
+    const cnt = rows.reduce((s, r) => s + (normDate(r[c]) ? 1 : 0), 0);
+    if (cnt > best) { best = cnt; dateCol = c; }
+  }
+  if (!best) throw new Error("価格の表に日付の列が見つかりませんでした。");
+  const first = rows.findIndex(r => normDate(r[dateCol]));
+  // 見出しの下にある「種類・資産クラス・単位・名義・説明」の行（どの列にも置ける。日付の列に行の名前を書く）
+  const metaRow = {};
+  for (let i = 0; i < first; i++) {
+    let label = cleanName(rows[i][dateCol]) || cleanName(rows[i][0]);
+    if (label === "集計・銘柄") label = "集計";   // 3行目：緑＝集計対象／集計対象外、茶＝選んだ銘柄（見出しに反映済み）
+    if (META_LABELS.includes(label)) metaRow[label] = i;
+  }
+  const metaIdx = new Set(Object.values(metaRow));
+  let hdr = -1, hb = 0;
+  for (let i = 0; i < first; i++) {
+    if (metaIdx.has(i)) continue;
+    const n = rows[i].filter(x => cleanName(x)).length;
+    if (n > hb) { hb = n; hdr = i; }
+  }
+  if (hdr < 0) throw new Error("価格の表に見出し（銘柄名）の行が見つかりませんでした。");
+  const cols = [];
+  const lines = (s) => String(s ?? "").split(/\r?\n/).map(t => t.replace(/[\s　]+/g, " ").trim()).filter(Boolean);
+  for (let c = 0; c < ncol; c++) {
+    if (c === dateCol) continue;
+    const ls = lines(rows[hdr][c]);
+    if (ls.length) cols.push({ c, name: ls[0], ls });
+  }
+  const metaOf = (c, label) => metaRow[label] != null ? cleanName(rows[metaRow[label]][c]) : "";
+  const meta = new Map();   // 銘柄名 → {kind, cls, unit, who}（銘柄リストの代わり）
+  for (const { c, name } of cols) {
+    const kind = metaOf(c, "種類");
+    if (!kind || HOLD_RE.test(name) || CALC_RE.test(name)) continue;
+    const unit = num(metaOf(c, "単位"));
+    meta.set(name, { kind, cls: metaOf(c, "資産クラス"), unit: Number.isFinite(unit) && unit > 0 ? unit : 1, who: metaOf(c, "名義"), inst: metaOf(c, "金融機関"), kubun: metaOf(c, "口座区分") });
+  }
+  // 1行目が同じ見出し（例：為替相場／米ドル、為替相場／ユーロ）は2行目まで含めた名前にする
+  const cnt = {}; cols.forEach(x => cnt[x.name] = (cnt[x.name] || 0) + 1);
+  cols.forEach(x => { if (cnt[x.name] > 1 && x.ls[1]) x.name = x.ls[0] + " " + x.ls[1]; });
+  const byDate = new Map();
+  for (const r of rows.slice(first)) {
+    const d = normDate(r[dateCol]);
+    if (d) byDate.set(d, r);
+  }
+  // 今日より先の日付の行は、値が入っていても読まない（最新日＝今日まで）
+  const now = new Date(), TODAY = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  let dates = [...byDate.keys()].sort().filter(d => d <= TODAY);
+  const raw = new Map();
+  const holdRaw = new Map();   // 茶色の列の1組ずつ（数量・取得単価／取得額・売却益）
+  let curHold = null;          // いま読んでいる茶色の組
+  const unpicked = [];         // 銘柄を選んでいない組で数字が入っている列（A, B, … の列名）
+  const colName = (c) => { let s = "", n = c + 1; while (n) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = (n - 1 - r) / 26; } return s; };
+  for (const { c, name } of cols) {
+    if (CALC_RE.test(name) || metaOf(c, "種類") === UNUSED || metaOf(c, "集計") === EXCLUDED) continue;
+    const vals = dates.map(d => num(byDate.get(d)[c]));
+    const hm = name.match(HOLD_RE);
+    if (hm && /^[（(]未使用[）)]$/.test(hm[1])) {
+      // 3行目で銘柄を選んでいない組（見出しが「（未使用）・〜」）：数字が入っていれば列を知らせて、計算には入れない
+      if (vals.some(Number.isFinite)) unpicked.push(colName(c));
+      continue;
+    }
+    if (hm) {
+      // 茶色の列は、区切りの列をはさまずに並んだ同じ銘柄の列（取得単価／取得額・数量・売却益。並び順は問わない）を1つの保有として扱う。
+      // 銘柄が変わった・隣の列でない・同じ項目がもう出てきた、のどれかなら次の組。名義・金融機関・口座区分は組の1列目のものを使う
+      const field = HOLD_FIELD[hm[2]];
+      let h = curHold;
+      if (!h || h.name !== hm[1] || c !== h.lastCol + 1 || h.seen.has(field)) {
+        const who = hm[3] || metaOf(c, "名義");
+        h = { name: hm[1], who, inst: metaOf(c, "金融機関"), kubun: metaOf(c, "口座区分"), qty: null, avg: null, cost: null, gain: null, seen: new Set() };
+        holdRaw.set(holdRaw.size, h);
+        curHold = h;
+      }
+      h.seen.add(field);
+      h.lastCol = c;
+      if (vals.some(Number.isFinite)) h[field] = vals;
+      continue;
+    }
+    if (vals.some(Number.isFinite) && !raw.has(name)) raw.set(name, vals);
+  }
+  // 値が1つでも入っている最後の日まで（未来の空行は捨てる）
+  let last = -1;
+  dates.forEach((_, i) => { for (const v of raw.values()) if (Number.isFinite(v[i])) { last = i; break; } });
+  if (last < 0) throw new Error("価格の表に数値が入っていません。");
+  dates = dates.slice(0, last + 1);
+  const filled = dates.map((_, i) => [...raw.values()].some(v => Number.isFinite(v[i])));
+  const series = new Map();
+  for (const [name, vals] of raw) {
+    const v = vals.slice(0, last + 1);
+    raw.set(name, v);
+    let prev = NaN;
+    series.set(name, v.map(x => (Number.isFinite(x) ? (prev = x) : prev)));
+  }
+  // 数量・取得額は空欄の日を直前の値で埋める（行コピーしなかった日も保有が続く）
+  const ffill = (v) => { let prev = NaN; return v ? v.slice(0, last + 1).map(x => (Number.isFinite(x) ? (prev = x) : prev)) : null; };
+  const holds = [...holdRaw.values()].filter(h => h.qty || h.gain || h.proceeds)
+    .map(({ seen, lastCol, ...h }) => ({ ...h, qty: ffill(h.qty), avg: ffill(h.avg), cost: ffill(h.cost), gain: ffill(h.gain), proceeds: ffill(h.proceeds) }));
+  return { dates, series, raw, filled, holds, meta, order: [...raw.keys()], unpicked };
+}
+
+function parseMaster(text) {
+  const rows = parseDelimited(text);
+  const h = findHeader(rows, ["銘柄", "種類"]);
+  const map = new Map();
+  if (h < 0) return map;
+  const H = rows[h].map(cleanName), ix = (n) => H.indexOf(n);
+  for (const r of rows.slice(h + 1)) {
+    const name = cleanName(r[ix("銘柄")]);
+    if (!name) continue;
+    const unit = num(r[ix("単位")]);
+    map.set(name, {
+      kind: cleanName(r[ix("種類")]) || "",
+      cls: (ix("資産クラス") >= 0 && cleanName(r[ix("資産クラス")])) || "",
+      unit: Number.isFinite(unit) && unit > 0 ? unit : 1,
+      who: (ix("名義") >= 0 && cleanName(r[ix("名義")])) || "",
+    });
+  }
+  return map;
+}
+
+function parseTrades(text) {
+  const rows = parseDelimited(text);
+  const h = findHeader(rows, ["銘柄", "数量", /^(区分|売買)$/]);
+  if (h < 0) throw new Error("取引の表に「銘柄」「区分」「数量」の見出しが見つかりませんでした。");
+  const H = rows[h].map(cleanName), ix = (n) => H.indexOf(n);
+  const typeCol = ix("区分") >= 0 ? ix("区分") : ix("売買");
+  const out = [], bad = [];
+  rows.slice(h + 1).forEach((r, k) => {
+    const date = normDate(r[ix("日付")]), name = cleanName(r[ix("銘柄")]);
+    const qty = num(r[ix("数量")]);
+    if (!date && !name) return;
+    const t = cleanName(r[typeCol]);
+    const type = /^(買|買付|購入|積立|入金)/.test(t) ? "buy" : /^(売|売却|売付|出金)/.test(t) ? "sell" : /^(残高|保有|設定)/.test(t) ? "set" : null;
+    if (!date || !name || !type || !Number.isFinite(qty)) { bad.push(h + 2 + k); return; }
+    out.push({
+      date, name, type, qty,
+      who: (ix("名義") >= 0 && cleanName(r[ix("名義")])) || "本人",
+      acct: (ix("口座") >= 0 && cleanName(r[ix("口座")])) || "",
+      amt: ix("金額") >= 0 ? num(r[ix("金額")]) : NaN,
+    });
+  });
+  out.sort((a, b) => a.date.localeCompare(b.date));
+  return { trades: out, bad };
+}
+
+/* =====================================================================
+   計算：日ごとの保有数 × 価格
+   ===================================================================== */
+function buildModel(texts) {
+  if (!texts.prices) throw new Error("「価格」の表がまだ読み込まれていません。");
+  const P = parsePrices(texts.prices);
+  const M = texts.master ? parseMaster(texts.master) : new Map();
+  for (const [k, v] of P.meta) M.set(k, v);   // 記録シートの2〜5行目の情報を優先
+  const { trades, bad } = texts.trades ? parseTrades(texts.trades) : { trades: [], bad: [] };
+  const warnings = [];
+  if (P.unpicked && P.unpicked.length)
+    warnings.push(["銘柄を選んでいない茶色の組に数字が入っています",
+      `${P.unpicked.join("、")}列（その組の1列目の3行目で銘柄を選んでください。選ぶまでは計算に入れていません）`]);
+  if (!trades.length && !P.holds.length) warnings.push(["保有数がまだ入っていません", "記録シートの茶色の列（○○・数量、○○・取得単価）に、今持っている数量と平均取得単価を入れると評価額が計算されます"]);
+  if (bad.length) warnings.push(["取引の表で読めない行があります", `${bad.slice(0, 8).join("・")}行目（日付・銘柄・区分・数量を確認してください）`]);
+
+  const traded = new Set(trades.map(t => t.name).concat(P.holds.map(h => h.name)));
+  const info = (name) => {
+    const m = M.get(name);
+    const kind = m?.kind || (traded.has(name) ? "" : "指標");
+    return {
+      kind, unit: m?.unit || 1,
+      cls: m?.cls || (kind === "現金" ? "現金" : "その他"),
+      isCash: kind === "現金" || DEPOSIT_KINDS.includes(kind),
+      isDeposit: DEPOSIT_KINDS.includes(kind),
+      isIndicator: INDICATOR_KINDS.includes(kind),
+    };
+  };
+  // 預金：価格表の列に残高を直接入れる（入力値×単位＝円。Numbersの既定は単位1000＝千円）。空欄の日は直前の残高が続く。損益には含めない
+  const deposits = P.order.filter(n => M.has(n) && DEPOSIT_KINDS.includes(M.get(n).kind))
+    .map(n => ({ name: n, scale: M.get(n).unit || 1, who: M.get(n).who || "本人", inst: M.get(n).inst || NO_INST, kubun: M.get(n).kubun || M.get(n).kind, cls: M.get(n).cls || "現金" }));
+  const noPrice = [...traded].filter(n => !info(n).isCash && !P.series.has(n));
+  if (noPrice.length) warnings.push(["価格の表に列がない銘柄があります", noPrice.join("、") + "（価格の見出しと同じ名前にしてください）"]);
+  const noMaster = [...traded].filter(n => !M.has(n));
+  if (M.size && noMaster.length) warnings.push(["銘柄リストにない銘柄があります", noMaster.join("、") + "（資産クラス「その他」・単位1として計算しています）"]);
+
+  const dates = P.dates;
+  const priceIdx = (name, i) => info(name).isCash ? 1 : (P.series.get(name)?.[i] ?? NaN);
+  const idxOn = (date) => { let k = -1; for (let i = 0; i < dates.length && dates[i] <= date; i++) k = i; return k; };
+
+  const pos = new Map();            // 名義|口座|銘柄 → 保有
+  const realized = new Map();       // 名義\t金融機関\t口座区分 → 実現損益
+  const lists = Object.fromEntries(DIMS.map(d => [d.id, []]));   // 出てきた名義・金融機関・口座区分
+  // 茶色の列に書いてあればそれ、なければ紺の列（銘柄）の値
+  const holdWho = (h) => h.who || M.get(h.name)?.who || "本人";
+  const holdDims = (h) => [holdWho(h), h.inst || M.get(h.name)?.inst || NO_INST, h.kubun || M.get(h.name)?.kubun || NO_INST];
+  const add = (map, dims, v, c) => {
+    const k = gkey(dims), s = map.get(k) || { value: 0, cost: 0 };
+    s.value += v; s.cost += c; map.set(k, s);
+  };
+  const addRealized = (dims, g) => realized.set(gkey(dims), (realized.get(gkey(dims)) || 0) + g);
+  const note = (dims) => DIMS.forEach((d, i) => { if (!lists[d.id].includes(dims[i])) lists[d.id].push(dims[i]); });
+  const depDims = (d) => [d.who, d.inst, d.kubun];
+  const tradeDims = (t) => [t.who, NO_INST, t.acct || NO_INST];
+  // 取得額：取得単価があれば 数量×取得単価÷単位、なければ取得額の列、どちらも空なら評価額（損益0）
+  const holdCost = (h, i, q, unit, value) =>
+    h.avg && Number.isFinite(h.avg[i]) ? q * h.avg[i] / unit
+      : h.cost && Number.isFinite(h.cost[i]) ? h.cost[i] : value;
+  // 売却額（受け取った金額の累計）から売却益（累計）を作る：
+  // 売却額が増えた日に「増えた分 − 売った分の取得額（前日の取得単価 ×（前日の数量 − その日の数量）÷ 単位）」を足していく
+  for (const h of P.holds) {
+    if (!h.proceeds || h.gain) continue;
+    const unit = info(h.name).unit;
+    let cum = 0, pq = 0, pa = NaN, pp = 0;
+    h.gain = h.proceeds.map((pr, i) => {
+      const q = h.qty && Number.isFinite(h.qty[i]) ? h.qty[i] : pq;
+      if (Number.isFinite(pr) && pr !== pp) {
+        const sold = pr > pp ? Math.max(0, pq - q) : 0;
+        cum += (pr - pp) - (Number.isFinite(pa) ? pa * sold / unit : 0);
+        pp = pr;
+      }
+      pq = q;
+      if (h.avg && Number.isFinite(h.avg[i]) && h.avg[i] > 0) pa = h.avg[i];
+      return cum;
+    });
+  }
+  for (const h of P.holds) if (h.qty && h.qty.some(Number.isFinite)) note(holdDims(h));
+  for (const d of deposits) note(depDims(d));
+  const history = [];
+  let tp = 0;
+  const ITEM_FROM = Math.max(0, dates.length - 80);   // 明細は最後の80日分（1か月＋余裕）だけ持つ
+  const apply = (t) => {
+    note(tradeDims(t));
+    const key = t.who + "|" + t.acct + "|" + t.name;
+    const p = pos.get(key) || { who: t.who, acct: t.acct, name: t.name, qty: 0, cost: 0 };
+    const inf = info(t.name);
+    const k = idxOn(t.date);
+    const mkt = k >= 0 ? priceIdx(t.name, k) * t.qty / inf.unit : NaN;
+    const amt = Number.isFinite(t.amt) ? t.amt : (Number.isFinite(mkt) ? mkt : 0);
+    if (t.type === "buy") { p.qty += t.qty; p.cost += amt; }
+    else if (t.type === "sell") {
+      const q = Math.min(t.qty, p.qty);
+      const removed = p.qty > 0 ? p.cost * q / p.qty : 0;
+      addRealized(tradeDims(t), amt - removed);
+      p.cost -= removed; p.qty -= q;
+    } else { // 残高
+      const avg = p.qty > 0 ? p.cost / p.qty : NaN;
+      p.cost = Number.isFinite(t.amt) ? t.amt : Number.isFinite(avg) ? avg * t.qty : amt;
+      p.qty = t.qty;
+    }
+    if (p.qty < 1e-9) { p.qty = 0; p.cost = 0; }
+    pos.set(key, p);
+  };
+  for (let i = 0; i < dates.length; i++) {
+    while (tp < trades.length && trades[tp].date <= dates[i]) apply(trades[tp++]);
+    const by = new Map();
+    const items = i >= ITEM_FROM ? new Map() : null;   // 明細（銘柄ごと）：直近だけ持つ。id → {name, dims, value, cost, cash, rz}
+    const item = (id, name, dims, value, cost, cash, rz = 0) => { if (items) items.set(id, { name, dims, value, cost, cash, rz }); };
+    for (const p of pos.values()) {
+      if (!p.qty) continue;
+      const v = p.qty * priceIdx(p.name, i) / info(p.name).unit;
+      if (Number.isFinite(v)) { add(by, tradeDims(p), v, p.cost); item("t" + p.who + "|" + p.acct + "|" + p.name, p.name, tradeDims(p), v, p.cost, false); }
+    }
+    P.holds.forEach((h, hi) => {
+      const g = h.gain ? h.gain[i] : NaN, rzv = Number.isFinite(g) ? g : 0;
+      const q = h.qty ? h.qty[i] : NaN;
+      if (!Number.isFinite(q) || !q) { if (rzv) item("h" + hi, h.name, holdDims(h), 0, 0, false, rzv); return; }
+      const inf = info(h.name), v = q * priceIdx(h.name, i) / inf.unit;
+      if (!Number.isFinite(v)) return;
+      const c = holdCost(h, i, q, inf.unit, v);
+      add(by, holdDims(h), v, c);
+      item("h" + hi, h.name, holdDims(h), v, c, false, rzv);
+    });
+    for (const d of deposits) {
+      const v = P.series.get(d.name)[i] * d.scale;
+      if (Number.isFinite(v)) { add(by, depDims(d), v, v); item("d" + d.name, d.name, depDims(d), v, v, true); }
+    }
+    // 売却益（累計）を名義・金融機関・口座区分ごとに持っておく（日ごとの値動きの計算に使う）
+    const rz = new Map();
+    for (const h of P.holds) {
+      const g = h.gain ? h.gain[i] : NaN;
+      if (Number.isFinite(g) && g) { const k = gkey(holdDims(h)); rz.set(k, (rz.get(k) || 0) + g); }
+    }
+    history.push({ date: dates[i], by, rz, items, filled: P.filled[i] });
+  }
+  const later = trades.slice(tp);
+  if (later.length) warnings.push(["価格の最終日より後の取引があります", `${later.length}件（${dlabelW(later[0].date)}〜）は、価格が入った日から反映されます`]);
+
+  const L = dates.length - 1;
+  // 前日＝値が入っている1つ前の日（記録しなかった日は飛ばす）。前日比は銘柄ごとに出す
+  let PL = L - 1; while (PL >= 0 && !P.filled[PL]) PL--;
+  const holdings = [...pos.values()].filter(p => p.qty).map(p => {
+    const inf = info(p.name), price = priceIdx(p.name, L);
+    const rawV = P.raw.get(p.name)?.[L];
+    return {
+      ...p, ...inf, price, inst: NO_INST, kubun: p.acct || NO_INST,
+      value: Number.isFinite(price) ? p.qty * price / inf.unit : 0,
+      stale: !inf.isCash && !Number.isFinite(rawV),
+    };
+  });
+  const dayRealized = new Map();   // 名義\t金融機関\t口座区分 → 前日から増えた売却益（値動きに含める）
+  for (const h of P.holds) {
+    // 売却益（累計）は最新日の値を実現損益に足す
+    const g = h.gain ? h.gain[L] : NaN;
+    if (Number.isFinite(g)) addRealized(holdDims(h), g);
+    const g0 = h.gain && PL >= 0 && Number.isFinite(h.gain[PL]) ? h.gain[PL] : 0;
+    const dg = (Number.isFinite(g) ? g : 0) - g0;
+    if (dg) dayRealized.set(gkey(holdDims(h)), (dayRealized.get(gkey(holdDims(h))) || 0) + dg);
+    const q = h.qty ? h.qty[L] : NaN;
+    if (!Number.isFinite(q) || !q) continue;
+    const inf = info(h.name), price = priceIdx(h.name, L);
+    const value = Number.isFinite(price) ? q * price / inf.unit : 0;
+    const cost = holdCost(h, L, q, inf.unit, value);
+    const [who, inst, kubun] = holdDims(h);
+    // 前日比（値動き）＝含み損益の増減。数量が同じなら評価額の増減と同じ。買い増し・積立の分は含めない
+    let day = NaN;
+    if (PL >= 0) {
+      const q0 = h.qty ? h.qty[PL] : NaN, p0 = priceIdx(h.name, PL);
+      const v0 = Number.isFinite(q0) && q0 && Number.isFinite(p0) ? q0 * p0 / inf.unit : 0;
+      const c0 = Number.isFinite(q0) && q0 ? holdCost(h, PL, q0, inf.unit, v0) : 0;
+      // 売った日は、含み損益が減った分が売却益に移るだけなので、その日に増えた売却益を足し戻す
+      const g0 = h.gain && Number.isFinite(h.gain[PL]) ? h.gain[PL] : 0, g1 = h.gain && Number.isFinite(h.gain[L]) ? h.gain[L] : 0;
+      day = (value - cost) - (v0 - c0) + (g1 - g0);
+    }
+    holdings.push({ ...inf, name: h.name, who, inst, kubun, acct: "", qty: q, cost, price, value, day,
+      stale: !inf.isCash && !Number.isFinite(P.raw.get(h.name)?.[L]) });
+  }
+  for (const d of deposits) {
+    const v = P.series.get(d.name)[L] * d.scale;
+    if (!Number.isFinite(v) || !v) continue;
+    const v0 = PL >= 0 ? P.series.get(d.name)[PL] * d.scale : NaN;   // 預金は残高の増減
+    holdings.push({ ...info(d.name), name: d.name, who: d.who, inst: d.inst, kubun: d.kubun, acct: "", cls: d.cls, qty: v, cost: v, price: 1, value: v, stale: false,
+      day: Number.isFinite(v0) ? v - v0 : NaN });
+  }
+  const stale = holdings.filter(h => h.stale && Number.isFinite(h.price)).map(h => h.name);
+  if (stale.length) warnings.push(["最新日の価格が空欄の銘柄があります", [...new Set(stale)].join("、") + " … 直前の価格で計算しています"]);
+
+  const indicators = P.order.filter(n => !traded.has(n) && (info(n).isIndicator || !M.has(n)));
+  return { dates, history, holdings, lists, whos: lists.who, realized, dayRealized, indicators, P, warnings, lastDate: dates[L] };
+}
+
+/* =====================================================================
+   描画
+   ===================================================================== */
+let TEXTS = { prices: null, master: null, trades: null };
+let MODEL = null, RANGE = 0;
+// 今の絞り込み：切り口ごとに選んだ値の Set（空＝全員・すべて）。複数選べる
+const FILTER = Object.fromEntries(DIMS.map(d => [d.id, new Set()]));
+const isAll = (d) => FILTER[d.id].size === 0;
+const isSingle = (d) => FILTER[d.id].size === 1;   // 1つだけ選んでいる（表示でその切り口を省ける）
+const gkey = (dims) => dims.join("\t");
+const splitKey = (k) => k.split("\t");
+// dims が今の絞り込みに合うか（skip に指定した切り口は無視）
+const matches = (dims, skip = -1) => DIMS.every((d, i) => i === skip || isAll(d) || FILTER[d.id].has(dims[i]));
+const sumFor = (h, keep = (dims) => matches(dims)) => {
+  let value = 0, cost = 0;
+  for (const [k, s] of h.by) if (keep(splitKey(k))) { value += s.value; cost += s.cost; }
+  return { value, cost };
+};
+const holdDimsOf = (h) => [h.who, h.inst || NO_INST, h.kubun || NO_INST];
+function rangeStart(dates) {
+  if (!RANGE) return 0;
+  const last = new Date(dates[dates.length - 1]);
+  last.setMonth(last.getMonth() - RANGE);
+  const from = last.toISOString().slice(0, 10);
+  const i = dates.findIndex(d => d >= from);
+  return Math.max(0, i);
+}
+
+function render() {
+  const m = MODEL;
+  $("empty").hidden = true; $("dash").hidden = false;
+  for (const d of DIMS) {
+    for (const v of [...FILTER[d.id]]) if (!m.lists[d.id].includes(v)) FILTER[d.id].delete(v);
+    if (FILTER[d.id].size >= m.lists[d.id].length) FILTER[d.id].clear();   // 全部選んだら「全員・すべて」と同じ
+  }
+  const hs = m.holdings.filter(h => matches(holdDimsOf(h)));
+  $("asof").textContent = `基準日 ${dlabelW(m.lastDate)}`;
+  $("holdDate").textContent = dlabelW(m.lastDate) + " 時点／前日比は値動き（預金は残高の増減）";
+
+  const msg = $("msg"); msg.replaceChildren();
+  for (const [t, d] of m.warnings) { const w = el("div", { class: "warn" }); w.append(el("b", {}, t), el("div", {}, d)); msg.append(w); }
+
+  // 名義・金融機関・口座区分のフィルター（2つ以上あるときだけ表示）。「全員・すべて」以外は押すたびに選択／解除（複数選べる）
+  const chips = (box, d, list) => {
+    box.replaceChildren();
+    const sel = FILTER[d.id];
+    if (list.length > 1) for (const v of [d.all, ...list]) {
+      const on = v === d.all ? sel.size === 0 : sel.has(v);
+      const b = el("button", { class: "chip", "aria-pressed": String(on) }, v);
+      b.addEventListener("click", () => {
+        if (v === d.all) sel.clear();
+        else { if (sel.has(v)) sel.delete(v); else sel.add(v); if (sel.size >= list.length) sel.clear(); }
+        render();
+      });
+      box.append(b);
+    }
+  };
+  for (const d of DIMS) chips($("f-" + d.id), d, m.lists[d.id]);
+
+  renderKpis(m, hs);
+  renderHistory(m);
+  renderAlloc(hs);
+  DIMS.forEach((d, i) => renderGroup(m, d, i));
+  renderPL(hs);
+  renderHold(hs);
+  renderMarket(m);
+  renderPeriods(m);
+  renderWeeks(m);
+  renderDays(m);
+  renderUS(m);
+  markUp();
+  renderHistTable(m);
+}
+
+// プラスを緑にする（false にすると元の黒字に戻る）。「+」で始まる数字（+¥… / +1.23%）の要素に .pos を付ける
+const UP_GREEN = true;
+function markUp() {
+  if (!UP_GREEN || !$("dash").querySelectorAll) return;
+  for (const e of $("dash").querySelectorAll("td, span, b, div.val, div.sub")) {
+    if (e.children.length || e.classList.contains("neg") || e.closest(".wx-legend")) continue;
+    const t = e.textContent.trim();
+    if (/^(値動き\s*)?\+[¥\d]/.test(t) && /[1-9]/.test(t)) e.classList.add("pos");   // +0.00% などは色を付けない
+  }
+}
+function kpi(label, value, sub, o = {}) {
+  const k = el("div", { class: "kpi" + (o.hero ? " hero" : "") });
+  k.append(el("div", { class: "lbl" }, label));
+  k.append(el("div", { class: "val" + (o.dir ? " " + o.dir : "") + (o.neg ? " neg" : "") }, value));
+  if (sub) k.append(el("div", { class: "sub" }, sub));
+  return k;
+}
+const dir = (x) => ({ dir: x > 0.5 ? "up" : x < -0.5 ? "down" : "", neg: x < -0.5 });
+function renderKpis(m, hs) {
+  // 一番上は「総資産額」と「前日比（金額・率・天気）」だけ。含み損益・実現損益などは下の表やカードで見る
+  const H = m.history, cur = sumFor(H[H.length - 1]);
+  let pi = H.length - 2; while (pi >= 0 && !H[pi].filled) pi--;   // 前回＝値が入っている1つ前の日
+  const box = $("kpis"); box.replaceChildren();
+  const scope = DIMS.filter(d => !isAll(d)).map(d => [...FILTER[d.id]].join("＋")).join("・");
+  const k = el("div", { class: "kpi hero" });
+  k.append(el("div", { class: "lbl" }, `総資産額${scope ? `（${scope}）` : ""}　${dlabelW(H[H.length - 1].date)}`));
+  k.append(el("div", { class: "val" }, yen(cur.value)));
+  const row = el("div", { class: "dayrow" });
+  if (pi >= 0 && sumFor(H[pi]).value) {
+    const prev = sumFor(H[pi]).value, d = cur.value - prev, r = d / prev, cls = d < -0.5 ? "neg" : "";
+    row.append(el("span", { class: "lbl" }, "前日比"), el("b", { class: cls }, sYen(d)), el("b", { class: cls }, `（${sPct(r, 2)}）`), wxCell(r, DAY_TH),
+      el("span", { class: "muted" }, `${dlabelW(H[pi].date).slice(5)}比`));
+  } else row.append(el("span", { class: "lbl" }, "前日比"), el("b", {}, "—"), el("span", { class: "muted" }, "記録が1日分のみ"));
+  k.append(row);
+  box.append(k);
+}
+
+/* 折れ線（汎用）：series = [{name, color, vals}]、クロスヘア付き */
+function lineChart(box, dates, series, o) {
+  box.replaceChildren();
+  const W = Math.max(300, Math.round(box.clientWidth || 600)), Ht = o.height || 230;
+  const m = { l: o.left || 48, r: 12, t: 12, b: 24 };
+  const t0 = +new Date(dates[0]), t1 = +new Date(dates[dates.length - 1]);
+  const X = (d) => t1 === t0 ? m.l + (W - m.l - m.r) / 2 : m.l + (+new Date(d) - t0) / (t1 - t0) * (W - m.l - m.r);
+  const all = series.flatMap(s => s.vals.filter(Number.isFinite));
+  let lo = Math.min(...all), hi = Math.max(...all);
+  if (!all.length) { lo = 0; hi = 1; }
+  if (lo === hi) { const pad = Math.abs(lo) * 0.05 || 1; lo -= pad; hi += pad; }
+  const ticks = niceTicks(lo, hi, 4); lo = ticks[0]; hi = ticks[ticks.length - 1];
+  const Y = (v) => m.t + (1 - (v - lo) / (hi - lo)) * (Ht - m.t - m.b);
+  const svg = sv("svg", { viewBox: `0 0 ${W} ${Ht}`, role: "img", "aria-label": o.label });
+  for (const tv of ticks) {
+    svg.append(sv("line", { x1: m.l, x2: W - m.r, y1: Y(tv), y2: Y(tv), stroke: o.baseline === tv ? "var(--axis)" : "var(--line)", "stroke-width": 1 }));
+    svg.append(sv("text", { x: m.l - 6, y: Y(tv) + 4, "text-anchor": "end" }, o.fmtAxis(tv)));
+  }
+  // x軸：等間隔に数個（年が変わる所だけ年を付ける）
+  const nl = Math.max(2, Math.min(5, Math.floor((W - m.l - m.r) / 100)));   // 曜日付きなので少し間隔を広く
+  const picks = dates.length <= nl ? dates.map((_, i) => i) : Array.from({ length: nl }, (_, k) => Math.round(k * (dates.length - 1) / (nl - 1)));
+  let lastY = "";
+  [...new Set(picks)].forEach((i, k, arr) => {
+    const d = dates[i], y = d.slice(0, 4);
+    const lab = y !== lastY ? dlabelW(d) : dlabelW(d).slice(5); lastY = y;
+    const anchor = arr.length === 1 ? "middle" : k === 0 ? "start" : k === arr.length - 1 ? "end" : "middle";
+    svg.append(sv("text", { x: X(d), y: Ht - 5, "text-anchor": anchor }, lab));
+  });
+  for (const s of [...series].reverse()) {
+    let d = "", pen = false;
+    s.vals.forEach((v, i) => {
+      if (!Number.isFinite(v)) { pen = false; return; }
+      d += (pen ? "L" : "M") + X(dates[i]).toFixed(1) + " " + Y(v).toFixed(1); pen = true;
+    });
+    if (d) svg.append(sv("path", { d, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    const li = s.vals.length - 1;
+    if (dates.length <= 40) s.vals.forEach((v, i) => Number.isFinite(v) && svg.append(sv("circle", { cx: X(dates[i]), cy: Y(v), r: 3.5, fill: s.color, stroke: "var(--surface-1)", "stroke-width": 2 })));
+    else if (Number.isFinite(s.vals[li])) svg.append(sv("circle", { cx: X(dates[li]), cy: Y(s.vals[li]), r: 4, fill: s.color, stroke: "var(--surface-1)", "stroke-width": 2 }));
+  }
+  const cross = sv("line", { y1: m.t, y2: Ht - m.b, stroke: "var(--axis)", "stroke-width": 1, visibility: "hidden" });
+  svg.append(cross);
+  const dots = series.map(s => { const c = sv("circle", { r: 5, fill: s.color, stroke: "var(--surface-1)", "stroke-width": 2, visibility: "hidden" }); svg.append(c); return c; });
+  const hit = sv("rect", { x: m.l - 8, y: 0, width: W - m.l - m.r + 16, height: Ht, fill: "transparent", tabindex: 0 });
+  svg.append(hit);
+  const tip = el("div", { class: "tip" });
+  box.append(svg, tip);
+  let fi = dates.length - 1;
+  const show = (i) => {
+    fi = i;
+    const x = X(dates[i]);
+    cross.setAttribute("x1", x); cross.setAttribute("x2", x); cross.setAttribute("visibility", "visible");
+    series.forEach((s, k) => {
+      const v = s.vals[i];
+      dots[k].setAttribute("visibility", Number.isFinite(v) ? "visible" : "hidden");
+      if (Number.isFinite(v)) { dots[k].setAttribute("cx", x); dots[k].setAttribute("cy", Y(v)); }
+    });
+    tip.replaceChildren(el("div", { class: "t" }, dlabelW(dates[i])));
+    series.forEach((s, k) => {
+      if (!Number.isFinite(s.vals[i])) return;
+      const r = el("div", { class: "r" }), key = el("span", { class: "key" }); key.style.background = s.color;
+      r.append(key, el("b", {}, o.fmtTip(s, i)), el("span", {}, s.name)); tip.append(r);
+    });
+    if (o.extraTip) for (const [val, lab, neg] of o.extraTip(i)) {
+      const r = el("div", { class: "r" }); r.append(el("span", { class: "key" }), el("b", { class: neg ? "neg" : "" }, val), el("span", {}, lab)); tip.append(r);
+    }
+    tip.style.display = "block";
+    const sc = box.clientWidth / W;
+    let left = x * sc + 12; if (left + tip.offsetWidth > box.clientWidth) left = x * sc - tip.offsetWidth - 12;
+    tip.style.left = Math.max(0, left) + "px"; tip.style.top = "2px";
+  };
+  const hide = () => { tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); dots.forEach(d => d.setAttribute("visibility", "hidden")); };
+  const nearest = (ev) => {
+    const b = svg.getBoundingClientRect(), px = (ev.clientX - b.left) * W / b.width;
+    let best = 0, bd = Infinity;
+    dates.forEach((d, i) => { const dd = Math.abs(X(d) - px); if (dd < bd) { bd = dd; best = i; } });
+    return best;
+  };
+  hit.addEventListener("pointermove", (ev) => show(nearest(ev)));
+  hit.addEventListener("pointerdown", (ev) => show(nearest(ev)));
+  hit.addEventListener("pointerleave", (ev) => { if (ev.pointerType === "mouse") hide(); });
+  hit.addEventListener("focus", () => show(fi));
+  hit.addEventListener("blur", hide);
+  hit.addEventListener("keydown", (ev) => {
+    if (ev.key === "ArrowLeft") show(Math.max(0, fi - 1));
+    if (ev.key === "ArrowRight") show(Math.min(dates.length - 1, fi + 1));
+  });
+}
+function niceTicks(lo, hi, n) {
+  const raw = (hi - lo) / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(f => f * mag).find(s => s >= raw) || 10 * mag;
+  const a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step, out = [];
+  for (let v = a; v <= b + step / 2; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+function legend(box, items) {
+  box.replaceChildren();
+  for (const [color, text] of items) {
+    const s = el("span"), k = el("span", { class: "key" }); k.style.background = color;
+    s.append(k, document.createTextNode(text)); box.append(s);
+  }
+}
+
+function renderHistory(m) {
+  let H = m.history;
+  const firstHeld = H.findIndex(h => sumFor(h).value > 0);
+  H = H.slice(Math.max(firstHeld, rangeStart(m.dates)));
+  const box = $("line");
+  if (!H.length) { box.replaceChildren(el("p", { class: "muted" }, "この期間の保有はありません。")); $("lineLegend").replaceChildren(); return; }
+  const S = H.map(h => sumFor(h));
+  const series = [
+    { name: "評価額", color: "var(--s1)", vals: S.map(s => s.value) },
+    { name: "元本", color: "var(--s2)", vals: S.map(s => s.cost) },
+  ];
+  lineChart(box, H.map(h => h.date), series, {
+    label: "評価額と元本の推移", fmtAxis: man, fmtTip: (s, i) => yen(s.vals[i]),
+    extraTip: (i) => { const pl = S[i].value - S[i].cost; return [[sYen(pl), "含み損益", pl < 0]]; },
+  });
+  const last = S[S.length - 1];
+  legend($("lineLegend"), [["var(--s1)", `評価額 ${man(last.value)}円`], ["var(--s2)", `元本 ${man(last.cost)}円`]]);
+}
+
+/* 資産配分 */
+const loadTargets = () => { try { return JSON.parse(localStorage.getItem(LS.targets)) || {}; } catch { return {}; } };
+function renderAlloc(hs) {
+  const total = hs.reduce((s, h) => s + h.value, 0);
+  const mp = new Map();
+  for (const h of hs) mp.set(h.cls, (mp.get(h.cls) || 0) + h.value);
+  const ord = (c) => { const i = CLASS_ORDER.indexOf(c); return i < 0 ? 99 : i; };
+  const items = [...mp.entries()].map(([cls, value]) => ({ cls, value, share: total ? value / total : 0 }))
+    .filter(i => i.value > 0).sort((a, b) => ord(a.cls) - ord(b.cls) || b.value - a.value);
+  const targets = loadTargets();
+  const hasT = items.some(i => Number.isFinite(targets[i.cls]));
+
+  const box = $("donut"); box.replaceChildren();
+  const S = 220, R = 100, r0 = 66, c = S / 2;
+  const svg = sv("svg", { viewBox: `0 0 ${S} ${S}`, role: "img", "aria-label": "資産クラス別の構成比" });
+  const tip = el("div", { class: "tip" });
+  let a0 = -Math.PI / 2;
+  for (const it of items) {
+    const a1 = a0 + it.share * Math.PI * 2;
+    const p = sv("path", { d: arc(c, c, R, r0, a0, a1), fill: classColor(it.cls), stroke: "var(--surface-1)", "stroke-width": 2, tabindex: 0 });
+    const show = (ev) => {
+      tip.replaceChildren(el("div", { class: "t" }, it.cls));
+      const r = el("div", { class: "r" }); r.append(el("b", {}, pct(it.share)), el("span", {}, yen(it.value))); tip.append(r);
+      tip.style.display = "block";
+      const b = box.getBoundingClientRect();
+      let x = (ev && ev.clientX != null ? ev.clientX - b.left : b.width / 2) + 12;
+      if (x + tip.offsetWidth > b.width) x = Math.max(0, x - tip.offsetWidth - 24);
+      tip.style.left = x + "px"; tip.style.top = Math.max(0, (ev && ev.clientY != null ? ev.clientY - b.top : b.height / 2) - 10) + "px";
+    };
+    p.addEventListener("pointerenter", show); p.addEventListener("pointerdown", show); p.addEventListener("focus", show);
+    p.addEventListener("pointerleave", () => tip.style.display = "none"); p.addEventListener("blur", () => tip.style.display = "none");
+    svg.append(p); a0 = a1;
+  }
+  svg.append(sv("text", { x: c, y: c - 6, "text-anchor": "middle", style: "font-size:12px" }, "合計"));
+  svg.append(sv("text", { x: c, y: c + 16, "text-anchor": "middle", style: "font-size:18px;font-weight:700;fill:var(--text-primary)" }, man(total) + "円"));
+  box.append(svg, tip);
+
+  const heads = ["資産クラス", "構成比", "評価額"].concat(hasT ? ["目標", "差", "調整額"] : []);
+  const rows = items.map(it => {
+    const row = [swatchName(classColor(it.cls), it.cls), pct(it.share), man(it.value)];
+    if (hasT) {
+      const tg = targets[it.cls];
+      if (Number.isFinite(tg)) {
+        const diff = it.share - tg / 100, reb = total * tg / 100 - it.value;
+        row.push(tg + "%", { text: sPct(diff), cls: diff < 0 ? "neg" : "" }, (reb >= 0 ? "買 " : "売 ") + man(Math.abs(reb)));
+      } else row.push("—", "", "");
+    }
+    return row;
+  });
+  const at = $("allocTable"); at.replaceChildren();
+  const sc = el("div", { class: "scroll" }); sc.append(table(heads, rows, [1, 2, 3, 4, 5])); at.append(sc);
+  if (hasT) at.append(el("p", { class: "muted" }, "調整額：目標比率に戻すために買い増す（買）／売る（売）金額の目安"));
+
+  const tbx = $("targets"); tbx.replaceChildren();
+  for (const cl of [...new Set(items.map(i => i.cls).concat(Object.keys(targets)))]) {
+    tbx.append(el("label", { for: "t-" + cl }, cl));
+    const inp = el("input", { id: "t-" + cl, type: "number", inputmode: "decimal", min: 0, max: 100, step: 1, placeholder: "%" });
+    if (Number.isFinite(targets[cl])) inp.value = targets[cl];
+    inp.addEventListener("change", () => {
+      const t = loadTargets(), v = parseFloat(inp.value);
+      if (Number.isFinite(v)) t[cl] = v; else delete t[cl];
+      localStorage.setItem(LS.targets, JSON.stringify(t));
+      renderAlloc(hs); $("targetBox").open = true;
+    });
+    tbx.append(inp);
+  }
+  const sum = Object.values(targets).reduce((s, v) => s + v, 0);
+  $("targetSum").textContent = Object.keys(targets).length
+    ? `合計 ${sum}%` + (Math.abs(sum - 100) > 0.01 ? "（100%になるように設定してください）" : "")
+    : "資産クラスごとの目標を % で入力（家族全体・個人共通。この端末に保存）";
+}
+function arc(cx, cy, R, r, a0, a1) {
+  if (a1 - a0 >= Math.PI * 2 - 1e-6) a1 = a0 + Math.PI * 2 - 1e-4;
+  const lg = a1 - a0 > Math.PI ? 1 : 0, P = (rad, a) => `${cx + rad * Math.cos(a)} ${cy + rad * Math.sin(a)}`;
+  return `M${P(R, a0)} A${R} ${R} 0 ${lg} 1 ${P(R, a1)} L${P(r, a1)} A${r} ${r} 0 ${lg} 0 ${P(r, a0)} Z`;
+}
+
+/* 名義別（全員表示のときだけ） */
+/* 名義別・金融機関別・口座区分別：ほかの切り口の絞り込みを効かせたうえで、グループごとに集計（その切り口を絞り込んでいないときだけ表示） */
+function renderGroup(m, d, idx) {
+  const card = $("g-" + d.id), list = m.lists[d.id];
+  if (isSingle(d) || list.length < 2) { card.hidden = true; return; }
+  const shown = isAll(d) ? list : list.filter(g => FILTER[d.id].has(g));   // 複数選んでいるときは選んだものだけ
+  card.hidden = false;
+  const last = m.history[m.history.length - 1];
+  const keepOther = (dims) => matches(dims, idx);
+  const total = sumFor(last).value;   // 構成比は表に出すグループの合計に対して
+  const rz = new Map();
+  for (const [k, v] of m.realized) { const dims = splitKey(k); if (keepOther(dims)) rz.set(dims[idx], (rz.get(dims[idx]) || 0) + v); }
+  const rows = shown.map(g => {
+    const s = sumFor(last, (dims) => keepOther(dims) && dims[idx] === g), pl = s.value - s.cost, r = rz.get(g) || 0;
+    if (!s.value && Math.abs(r) < 1) return null;
+    return [g, yen(s.value), pct(total ? s.value / total : 0), { text: sYen(pl), cls: pl < 0 ? "neg" : "" },
+      { text: s.cost ? sPct(pl / s.cost) : "—", cls: pl < 0 ? "neg" : "" }, { text: Math.abs(r) >= 1 ? sYen(r) : "—", cls: r < 0 ? "neg" : "" }];
+  }).filter(Boolean).sort((a, b) => num(b[1]) - num(a[1]));
+  $("t-" + d.id).replaceChildren(table([d.label, "評価額", "構成比", "含み損益", "損益率", "売却益"], rows, [1, 2, 3, 4, 5]));
+  if (d.id === "kubun") renderGroupLine(m, idx, rows.map(r => r[0]), "kline", "klineLegend", K_MODE);
+}
+
+/* 切り口ごとの推移（折れ線）：グループ＝表の並び順（評価額の大きい順）。ほかの切り口の絞り込みと期間ボタンに従う */
+let K_MODE = "value";   // value=評価額 / cost=元本 / pl=含み損益
+const K_LABEL = { value: "評価額", cost: "元本", pl: "含み損益" };
+function renderGroupLine(m, idx, groups, boxId, legId, mode) {
+  const box = $(boxId), keepOther = (dims) => matches(dims, idx);
+  let H = m.history;
+  const firstHeld = H.findIndex(h => sumFor(h, keepOther).value > 0);
+  H = H.slice(Math.max(firstHeld, rangeStart(m.dates)));
+  const gs = groups.slice(0, 8);   // 線は8本まで（9つ目以降は表のみ）
+  if (!H.length || !gs.length) { box.replaceChildren(el("p", { class: "muted" }, "この期間の保有はありません。")); $(legId).replaceChildren(); return; }
+  const pick = (s) => mode === "cost" ? s.cost : mode === "pl" ? s.value - s.cost : s.value;
+  const series = gs.map((g, k) => ({
+    name: g, color: `var(--s${k + 1})`,
+    vals: H.map(h => pick(sumFor(h, (dims) => keepOther(dims) && dims[idx] === g))),
+  }));
+  const fmtY = mode === "pl" ? (n) => (n < 0 ? "−" : "") + man(Math.abs(n)) : man;
+  lineChart(box, H.map(h => h.date), series, {
+    label: `口座区分別の${K_LABEL[mode]}の推移`, fmtAxis: fmtY, baseline: mode === "pl" ? 0 : undefined,
+    fmtTip: (s, i) => mode === "pl" ? sYen(s.vals[i]) : yen(s.vals[i]),
+    extraTip: (i) => { const t = series.reduce((a, s) => a + s.vals[i], 0); return [[mode === "pl" ? sYen(t) : yen(t), "合計", t < 0]]; },
+  });
+  legend($(legId), series.map(s => { const v = s.vals[s.vals.length - 1]; return [s.color, `${s.name} ${fmtY(v)}円`]; }));
+}
+
+// 保有の「名義・金融機関・口座区分」の表示（onlyUnfiltered=true なら絞り込み中の切り口は省く）
+const dimLabel = (h, onlyUnfiltered) => holdDimsOf(h).filter((v, i) => v && v !== NO_INST && !(onlyUnfiltered && isSingle(DIMS[i]))).join("・");
+
+/* 銘柄別損益：0を中心にした横棒 */
+function renderPL(hs) {
+  const rows = hs.filter(h => !h.isCash).map(h => ({ h, pl: h.value - h.cost, rate: h.cost ? (h.value - h.cost) / h.cost : 0 }))
+    .sort((a, b) => b.pl - a.pl);
+  const box = $("plBars"); box.replaceChildren();
+  if (!rows.length) { box.append(el("p", { class: "muted" }, "表示する銘柄がありません。")); return; }
+  const max = Math.max(0, ...rows.map(r => r.pl)), min = Math.min(0, ...rows.map(r => r.pl));
+  const span = max - min || 1, zero = (-min / span) * 100;
+  for (const r of rows) {
+    const row = el("div", { class: "plrow" });
+    const nm = el("div", { class: "nm" }); nm.append(document.createTextNode(r.h.name));
+    nm.append(el("span", { class: "muted" }, "  " + dimLabel(r.h, true)));
+    row.append(nm, el("div", { class: "v" + (r.pl < 0 ? " neg" : "") }, `${sYen(r.pl)}（${sPct(r.rate)}）`));
+    const tr = el("div", { class: "track" }), z = el("div", { class: "zero" }), b = el("div", { class: "bar" });
+    z.style.left = zero + "%";
+    const w = Math.abs(r.pl) / span * 100;
+    b.style.width = `max(2px, ${w}%)`;
+    b.style.left = (r.pl >= 0 ? zero : zero - w) + "%";
+    b.style.background = r.pl >= 0 ? (UP_GREEN ? "var(--up)" : "var(--pos)") : "var(--neg)";
+    b.style.borderRadius = r.pl >= 0 ? "0 4px 4px 0" : "4px 0 0 4px";
+    tr.append(b, z); row.append(tr); box.append(row);
+  }
+}
+
+/* 保有一覧 */
+function renderHold(hs) {
+  const total = hs.reduce((s, h) => s + h.value, 0);
+  const rows = [...hs].sort((a, b) => b.value - a.value).map(h => {
+    const pl = h.value - h.cost;
+    return [
+      swatchName(classColor(h.cls), h.name, [dimLabel(h, false), h.cls].filter(Boolean).join("・")),
+      yen(h.value), pct(total ? h.value / total : 0),
+      { text: h.isCash ? "—" : sYen(pl), cls: pl < 0 ? "neg" : "" },
+      { text: h.isCash || !h.cost ? "—" : sPct(pl / h.cost), cls: pl < 0 ? "neg" : "" },
+      { text: Number.isFinite(h.day) ? sYen(h.day) : "—", cls: h.day < -0.5 ? "neg" : "" },
+      h.isDeposit ? "—" : numf(h.qty), h.isCash ? "—" : (h.stale ? "⚠️ " : "") + numf(h.price),
+    ];
+  });
+  $("holdTable").replaceChildren(table(["銘柄", "評価額", "構成比", "含み損益", "損益率", "前日比", "数量", "価格"], rows, [1, 2, 3, 4, 5, 6, 7]));
+}
+
+/* 市場の動き：指標を期間初日＝100にそろえて1本の軸で比較 */
+function renderMarket(m) {
+  const card = $("mktCard");
+  const names = m.indicators;
+  if (!names.length) { card.hidden = true; return; }
+  card.hidden = false;
+  const s0 = rangeStart(m.dates), dates = m.dates.slice(s0);
+  const colorOf = (i) => i < 8 ? `var(--s${i + 1})` : null;   // 9本目以降は表のみ
+  const series = [];
+  names.forEach((n, i) => {
+    const vals = m.P.series.get(n).slice(s0), base = vals.find(Number.isFinite);
+    if (colorOf(i) && Number.isFinite(base)) series.push({ name: n, color: colorOf(i), raw: vals, vals: vals.map(v => v / base * 100) });
+  });
+  lineChart($("mkt"), dates, series, {
+    label: "市場指標の動き（期間初日＝100）", fmtAxis: (v) => v.toFixed(0), baseline: 100, left: 36,
+    fmtTip: (s, i) => `${numf(s.raw[i])}（${sPct(s.vals[i] / 100 - 1)}）`,
+  });
+  legend($("mktLegend"), series.map(s => [s.color, s.name]));
+  const L = m.dates.length - 1;
+  const rows = names.map((n, i) => {
+    const raw = m.P.raw.get(n), ser = m.P.series.get(n);
+    let li = L; while (li >= 0 && !Number.isFinite(raw[li])) li--;
+    let pi = li - 1; while (pi >= 0 && !Number.isFinite(raw[pi])) pi--;
+    const day = li >= 0 && pi >= 0 ? raw[li] / raw[pi] - 1 : NaN;
+    const base = ser.slice(s0).find(Number.isFinite), per = Number.isFinite(base) ? ser[L] / base - 1 : NaN;
+    return [
+      colorOf(i) ? swatchName(colorOf(i), n) : n,
+      li >= 0 ? numf(raw[li]) : "—",
+      { text: Number.isFinite(day) ? sPct(day, 2) : "—", cls: day < 0 ? "neg" : "" },
+      { text: Number.isFinite(per) ? sPct(per) : "—", cls: per < 0 ? "neg" : "" },
+    ];
+  });
+  $("mktTable").replaceChildren(table(["指標", "最新", "前回比", "期間"], rows, [1, 2, 3]));
+}
+
+/* 期間別の増減：前日・今週・今月・今四半期・今半期・今年のそれぞれで、期間の中でどれだけ増減したか（期間の終わり − 前の期間の終わり）
+   天気マークは期間ごとのしきい値 [t1, t2]（%）：+t2以上=快晴、+t1以上=晴れ、±t1未満=くもり、−t1以下=雨、−t2以下=台風（期間が長いほど広くする） */
+const ymd = (d) => d.split("-").map(Number);
+const iso = (y, mo, dd) => new Date(Date.UTC(y, mo - 1, dd)).toISOString().slice(0, 10);
+function daysAgo(d, n) { const [y, mo, dd] = ymd(d); return iso(y, mo, dd - n); }
+function monthsAgo(d, n) {   // n か月前（月末は丸める：3/31 の1か月前 → 2/28）
+  const [y, mo, dd] = ymd(d), last = new Date(Date.UTC(y, mo - 1 - n + 1, 0)).getUTCDate();
+  return iso(y, mo - n, Math.min(dd, last));
+}
+// 期間の単位：start(d)＝d を含む期間の初日、label(初日, 末日)
+const DAY_TH = [0.3, 1];
+const SPANS = {
+  day: { label: "日", cur: "前日", count: 14, th: DAY_TH, note: "直近14日（記録のない日は前の日の値のまま）",
+    start: (d) => d, next: (s) => daysAgo(s, -1), name: (s) => dlabelW(s) },
+  week: { label: "週", cur: "今週", count: 8, th: [0.5, 2], note: "月曜〜日曜",
+    start: (d) => { const [y, mo, dd] = ymd(d), w = new Date(Date.UTC(y, mo - 1, dd)).getUTCDay(); return daysAgo(d, (w + 6) % 7); },
+    next: (s) => daysAgo(s, -7), name: (s, e) => `${dlabelW(s).slice(5)}〜${dlabelW(e).slice(5)}` },
+  month: { label: "月", cur: "今月", count: 12, th: [1, 4], note: "1日〜末日",
+    start: (d) => { const [y, mo] = ymd(d); return iso(y, mo, 1); },
+    next: (s) => { const [y, mo] = ymd(s); return iso(y, mo + 1, 1); }, name: (s) => { const [y, mo] = ymd(s); return `${y}年${mo}月`; } },
+  quarter: { label: "四半期", cur: "今四半期", count: 8, th: [2, 6], note: "1〜3月・4〜6月・7〜9月・10〜12月",
+    start: (d) => { const [y, mo] = ymd(d); return iso(y, Math.floor((mo - 1) / 3) * 3 + 1, 1); },
+    next: (s) => { const [y, mo] = ymd(s); return iso(y, mo + 3, 1); }, name: (s) => { const [y, mo] = ymd(s); return `${y}年${mo}〜${mo + 2}月`; } },
+  half: { label: "半期", cur: "今半期", count: 6, th: [3, 8], note: "上期 1〜6月・下期 7〜12月",
+    start: (d) => { const [y, mo] = ymd(d); return iso(y, mo <= 6 ? 1 : 7, 1); },
+    next: (s) => { const [y, mo] = ymd(s); return iso(y, mo + 6, 1); }, name: (s) => { const [y, mo] = ymd(s); return `${y}年${mo === 1 ? "上期（1〜6月）" : "下期（7〜12月）"}`; } },
+  year: { label: "年", cur: "今年", count: 10, th: [5, 10], note: "1月〜12月",
+    start: (d) => iso(ymd(d)[0], 1, 1), next: (s) => iso(ymd(s)[0] + 1, 1, 1), name: (s) => `${ymd(s)[0]}年` },
+};
+const lastSunday = (d) => daysAgo(SPANS.week.start(d), 1);   // 前の週の終わり（日曜日）
+const WX = [
+  { icon: "☀️", name: "快晴", test: (r, [, t2]) => r >= t2 },
+  { icon: "🌤️", name: "晴れ", test: (r, [t1]) => r >= t1 },
+  { icon: "☁️", name: "くもり", test: (r, [t1]) => r > -t1 },
+  { icon: "☂️", name: "雨", test: (r, [, t2]) => r > -t2 },
+  { icon: "🌀", name: "台風", test: () => true },
+];
+const weather = (rate, th) => WX.find(w => w.test(rate * 100, th));
+const wxCell = (rate, th) => { const w = Number.isFinite(rate) ? weather(rate, th) : null; return w ? el("span", { class: "wx", title: w.name, "aria-label": w.name }, w.icon) : "—"; };
+// 期間の増減を1行分作る：endIdx の資産額 − baseIdx の資産額
+function spanRow(H, firstHeld, label, range, bi, ei, th) {
+  if (ei < 0 || ei < firstHeld) return null;
+  const ev = sumFor(H[ei]).value;
+  let from = "";
+  if (bi < 0 || bi < firstHeld) {   // 前の期間の終わりに記録がない＝この期間の途中で記録を始めた：記録を始めた日から数える
+    if (firstHeld < 0 || firstHeld >= ei) return [label, range, "記録不足", "", "", yen(ev)];
+    bi = firstHeld; from = `（${dlabelW(H[bi].date).slice(5)}の記録開始から）`;
+  }
+  const bv = sumFor(H[bi]).value, diff = ev - bv, rate = bv ? diff / bv : NaN;
+  label = label + from;
+  return [label, range, { text: sYen(diff), cls: diff < -0.5 ? "neg" : "" },
+    { text: Number.isFinite(rate) ? sPct(rate, 2) : "—", cls: rate < 0 ? "neg" : "" }, wxCell(rate, th), yen(ev)];
+}
+const idxAt = (H, d) => { for (let i = H.length - 1; i >= 0; i--) if (H[i].date <= d) return i; return -1; };   // その日以前で一番新しい記録
+function renderPeriods(m) {
+  const H = m.history, card = $("perCard"), L = H.length - 1;
+  if (L < 0) { card.hidden = true; return; }
+  card.hidden = false;
+  const firstHeld = H.findIndex(h => sumFor(h).value > 0), today = H[L].date;
+  $("perDate").textContent = `${dlabelW(today)} 時点`;
+  const rows = [];
+  let pi = L - 1; while (pi >= 0 && !H[pi].filled) pi--;
+  const r0 = spanRow(H, firstHeld, "前日", pi >= 0 ? `${dlabelW(H[pi].date).slice(5)}→${dlabelW(today).slice(5)}` : "—", pi, L, DAY_TH);
+  if (r0) rows.push(r0.slice(0, 5));
+  for (const sp of Object.values(SPANS)) {
+    if (sp === SPANS.day) continue;   // 日は上の「前日」の行
+    const s0 = sp.start(today);
+    const r = spanRow(H, firstHeld, sp.cur, `${dlabelW(s0).slice(5)}〜${dlabelW(today).slice(5)}`, idxAt(H, daysAgo(s0, 1)), L, sp.th);
+    if (r) rows.push(r.slice(0, 5));
+  }
+  $("perTable").replaceChildren(table(["期間", "範囲", "増減", "増減率", "天気"], rows, [2, 3]));
+  const ths = Object.values(SPANS).map(sp => [sp.label, sp.th]);
+  $("perLegend").replaceChildren(table(["期間", ...WX.map(w => `${w.icon} ${w.name}`)],
+    ths.map(([lab, [t1, t2]]) => [lab, `+${t2}%以上`, `+${t1}%以上`, `±${t1}%未満`, `−${t1}%以下`, `−${t2}%以下`]), []));
+}
+
+/* 期間ごとの増減（一覧）：週・月・四半期・半期・年ごとに、その期間の中での増減。新しい順 */
+let SPAN_MODE = "day";
+function renderWeeks(m) {
+  const H = m.history, card = $("weekCard"), L = H.length - 1;
+  if (L < 0) { card.hidden = true; return; }
+  const sp = SPANS[SPAN_MODE], firstHeld = H.findIndex(h => sumFor(h).value > 0), today = H[L].date, rows = [];
+  // 「S&P500の変化率＋ドル円の変化率＝目安」を資産額の右に出す（どの期間も：前の期間の終わり → この期間の終わりの値どうし。S&P500は前営業日の終値、ドル円は10時ごろ）
+  const find = (re) => (m.indicators || []).find(n => re.test(n));
+  const spN = find(/S&P\s*500/i), fxN = find(/米ドル|ドル\s*\/?\s*円|USD/i);
+  const us = !!spN && !!fxN && !!m.P;
+  const chg = (n, bi, ei) => { const v = m.P.series.get(n); return bi >= 0 && ei > bi && Number.isFinite(v[ei]) && Number.isFinite(v[bi]) && v[bi] ? v[ei] / v[bi] - 1 : NaN; };
+  // 「a%+b%=合計%」。足す側は符号なし（マイナスは（−x%）にして赤字）、合計は符号付き。マイナスの部分だけ赤字
+  const part = (x, signed) => {
+    if (!Number.isFinite(x)) return el("span", {}, "—");
+    const t = Math.abs(x * 100).toFixed(2), neg = x < 0 && +t !== 0;
+    const up = x > 0 && +t !== 0 && UP_GREEN;   // プラスは符号がなくても緑
+    return el("span", { class: neg ? "neg" : up ? "pos" : "" }, neg ? (signed ? `−${t}%` : `(−${t}%)`) : (signed && +t !== 0 ? `+${t}%` : `${t}%`));
+  };
+  const usCell = (bi, ei) => {
+    const a = chg(spN, bi, ei), b = chg(fxN, bi, ei);
+    if (!Number.isFinite(a) && !Number.isFinite(b)) return "—";
+    const t = (Number.isFinite(a) ? a : 0) + (Number.isFinite(b) ? b : 0);
+    const box = el("span");
+    box.append(part(a), document.createTextNode("+"), part(b), document.createTextNode("="), part(t, true));
+    return box;
+  };
+  let s0 = sp.start(today);
+  for (let k = 0; k < sp.count; k++) {
+    const e0 = daysAgo(sp.next(s0), 1), end = e0 < today ? e0 : today;
+    const bi = idxAt(H, daysAgo(s0, 1)), ei = idxAt(H, end);
+    const r = spanRow(H, firstHeld, sp.name(s0, e0) + (end < e0 ? "（途中）" : ""), "", bi, ei, sp.th);
+    if (!r) break;
+    const ub = bi < 0 || bi < firstHeld ? firstHeld : bi;   // 記録を始めた期間は、資産額と同じく記録開始日から
+    rows.push(us ? [r[0], r[5] || "—", r[2] === "記録不足" ? "—" : usCell(ub, ei), r[2], r[3], r[4]] : [r[0], r[5] || "—", r[2], r[3], r[4]]);
+    if (r[2] === "記録不足") break;
+    s0 = sp.start(daysAgo(s0, 1));
+  }
+  card.hidden = !rows.length;
+  const vh = sp === SPANS.day ? "その日の資産額" : "期末の資産額";
+  const heads = us ? [sp.label, vh, "S&P500＋ドル円", "増減", "増減率", "天気"] : [sp.label, vh, "増減", "増減率", "天気"];
+  $("weekTable").replaceChildren(rows.length ? table(heads, rows, us ? [1, 2, 3, 4] : [1, 2, 3]) : "");
+  $("spanNote").textContent = sp.note + (us ? `／S&P500＝前営業日の終値、ドル円＝10時ごろの値で、${sp === SPANS.day ? "前日比" : "前の期間の終わりからの変化"}` : "");
+}
+
+/* 資産の前日比：記録した日ごとに、評価額の増減（前日比）と、うち値動き（含み損益の増減＋その日に確定した売却益）を並べる。
+   名義・金融機関・口座区分の絞り込みに従う。増減のない日は省略して、新しい順に10日分 */
+function renderDays(m) {
+  const H = m.history, card = $("dayCard"), L = H.length - 1;
+  const rzSum = (h) => { let s = 0; for (const [k, v] of h.rz || []) if (matches(splitKey(k))) s += v; return s; };
+  const since = L >= 0 ? monthsAgo(H[L].date, 1) : "";
+  const list = $("dayTable"); list.replaceChildren();
+  let i = L, n = 0;
+  // 直近1か月（少なくとも10日分）の記録日を新しい順に。増減のない日も出す
+  while (i > 0 && (H[i].date >= since || n < 10)) {
+    if (!H[i].filled) { i--; continue; }
+    let j = i - 1; while (j >= 0 && !H[j].filled) j--;
+    if (j < 0) break;
+    const a = sumFor(H[i]), b = sumFor(H[j]);
+    if (!a.value) break;   // 記録を始める前の日（評価額0）は出さない
+    const d = a.value - b.value, mv = (a.value - a.cost) - (b.value - b.cost) + rzSum(H[i]) - rzSum(H[j]);
+    const ok = !!b.value;   // 前の日の評価額が0（記録を始めた日）は、含み損益が全部値動きに見えるので「—」
+    const det = el("details", { class: "day" }), sum = el("summary");
+    const cell = (t, cls = "") => el("span", { class: cls }, t);
+    sum.append(cell(dlabelW(H[i].date), "d"), cell(yen(a.value), "n"),
+      cell(ok ? `${sYen(d)}（${sPct(d / b.value, 2)}）` : "—", "n" + (ok && d < -0.5 ? " neg" : "")),
+      cell(ok ? `値動き ${sYen(mv)}（${sPct(mv / b.value, 2)}）` : "—", "n sub" + (ok && mv < -0.5 ? " neg" : "")));
+    det.append(sum);
+    det.append(ok ? dayDetail(H[i], H[j]) : el("p", { class: "muted" }, "記録を始めた日のため、前日との比較はありません。"));
+    list.append(det);
+    n++; i = j;
+  }
+  card.hidden = false;
+  $("dayNote").textContent = n ? `記録した日どうしの比較です（直近1か月・${n}日分）。日付を押すと銘柄ごとの明細が開きます。` : "前日と比べられる記録がまだありません。";
+}
+// 1日分の明細：銘柄・預金ごとの前日比と値動き（変化のあったものだけ。大きい順）
+function dayDetail(h1, h0) {
+  if (!h1.items || !h0.items) return el("p", { class: "muted" }, "明細は直近の記録だけ表示できます。");
+  const ids = new Set([...h1.items.keys(), ...h0.items.keys()]), rows = [];
+  let same = 0;
+  for (const id of ids) {
+    const x = h1.items.get(id), y = h0.items.get(id), it = x || y;
+    if (!matches(it.dims)) continue;
+    const v1 = x ? x.value : 0, v0 = y ? y.value : 0, c1 = x ? x.cost : 0, c0 = y ? y.cost : 0;
+    const diff = v1 - v0, mv = it.cash ? 0 : (v1 - c1) - (v0 - c0) + ((x ? x.rz : 0) - (y ? y.rz : 0));
+    if (Math.abs(diff) < 0.5 && Math.abs(mv) < 0.5) { if (v1) same++; continue; }
+    const flow = diff - mv, moved = Math.abs(mv) >= 0.5;   // flow＝買い増し・売却による増減（値動き以外）
+    const why = it.cash ? "残高の増減" : !v0 && v1 ? "新規購入" : v0 && !v1 ? "売却・解約" + (moved ? "（売却益あり）" : "")
+      : Math.abs(flow) >= 0.5 ? (flow > 0 ? "買い増し" : "一部売却") + (moved ? "＋値動き" : "") : "値動き";
+    const sub = it.dims.filter((v, k) => v && v !== NO_INST && !isSingle(DIMS[k])).join("・");
+    const nm = el("div"); nm.append(el("div", {}, it.name)); if (sub) nm.append(el("div", { class: "muted" }, sub));
+    rows.push({ k: Math.abs(diff) + Math.abs(mv), cells: [nm, yen(v1),
+      { text: sYen(diff), cls: diff < -0.5 ? "neg" : "" },
+      { text: it.cash ? "—" : sYen(mv), cls: mv < -0.5 ? "neg" : "" },
+      { text: !it.cash && v0 ? sPct(mv / v0, 2) : "—", cls: mv < -0.5 ? "neg" : "" }, why] });
+  }
+  rows.sort((a, b) => b.k - a.k);
+  const box = el("div", { class: "scroll" });
+  if (rows.length) box.append(table(["銘柄・預金", "評価額", "前日比", "うち値動き", "値動き率", "内容"], rows.map(r => r.cells), [1, 2, 3, 4]));
+  box.append(el("p", { class: "muted" }, rows.length ? (same ? `変化なし ${same}件は省略しています。` : "") : `変化はありませんでした${same ? `（${same}件）` : ""}。`));
+  return box;
+}
+
+/* 米国株ファンドの目安：S&P500の前日比＋ドル円の前日比（円で見た米国株の動きの近似）。
+   同じ日付の行どうしで比べる（Numbersの行は、S&P500＝前営業日の米国の終値、ドル円＝その日の朝の値）。
+   米国株の投資信託（名前に S&P500・米国・全米 を含む）の前日比を横に並べて、目安と見比べられるようにする */
+function renderUS(m) {
+  const card = $("usCard");
+  const find = (re) => m.indicators.find(n => re.test(n));
+  const sp = find(/S&P\s*500/i), fx = find(/米ドル|ドル\s*\/?\s*円|USD/i);
+  if (!sp || !fx) { card.hidden = true; return; }
+  card.hidden = false;
+  const funds = [...m.P.meta].filter(([n, x]) => ["投資信託", "確定拠出年金"].includes(x.kind) && /S&P\s*500|米国|全米/i.test(n) && m.P.series.has(n))
+    .map(([n]) => n).slice(0, 4);
+  const ser = (n) => m.P.series.get(n);
+  const chg = (n, i) => { const v = ser(n); return i > 0 && Number.isFinite(v[i]) && Number.isFinite(v[i - 1]) && v[i - 1] ? v[i] / v[i - 1] - 1 : NaN; };
+  const cell = (x) => ({ text: Number.isFinite(x) ? sPct(x, 2) : "—", cls: x < 0 ? "neg" : "" });
+  // 値が動いた日（土日・祝日など全部0%の日は飛ばす）を新しい順に10日分
+  const days = [];
+  for (let i = m.dates.length - 1; i > 0 && days.length < 10; i--) {
+    const a = chg(sp, i), b = chg(fx, i), fs = funds.map(f => chg(f, i));
+    if (![a, b, ...fs].some(x => Number.isFinite(x) && x !== 0)) continue;
+    days.push({ i, a, b, est: (Number.isFinite(a) ? a : 0) + (Number.isFinite(b) ? b : 0), fs });
+  }
+  const k = $("usKpis"); k.replaceChildren();
+  if (!days.length) { $("usNote").textContent = "前日と比べられる値がまだありません。"; $("usTable").replaceChildren(); return; }
+  const d0 = days[0];
+  k.append(kpi(`目安 ${dlabelW(m.dates[d0.i])}`, sPct(d0.est, 2), `S&P500 ${sPct(d0.a || 0, 2)} ＋ ドル円 ${sPct(d0.b || 0, 2)}`, dir(d0.est * 1e4)));
+  funds.slice(0, 1).forEach(f => k.append(kpi(f, Number.isFinite(d0.fs[0]) ? sPct(d0.fs[0], 2) : "—",
+    Number.isFinite(d0.fs[0]) ? `目安との差 ${sPct(d0.fs[0] - d0.est, 2)}` : "この日の基準価額なし", dir((d0.fs[0] || 0) * 1e4))));
+  $("usNote").textContent = "同じ日付の行どうしの前日比です（土日・祝日など値が動かなかった日は省略）。"
+    + (funds.length ? "" : "名前に「S&P500」「米国」「全米」を含む投資信託があると、横に並べて表示します。");
+  const rows = days.map(d => [dlabelW(m.dates[d.i]), cell(d.a), cell(d.b), { text: sPct(d.est, 2), cls: (d.est < 0 ? "neg " : "") + "b" }, ...d.fs.map(cell)]);
+  $("usTable").replaceChildren(table(["日付", "S&P500", "ドル円", "目安", ...funds], rows, [1, 2, 3, 4, 5, 6, 7].slice(0, 3 + funds.length)));
+}
+
+function renderHistTable(m) {
+  const H = m.history.filter(h => h.filled && sumFor(h).value > 0).reverse();
+  const rows = H.map(h => {
+    const s = sumFor(h), pl = s.value - s.cost;
+    return [dlabelW(h.date), yen(s.value), yen(s.cost), { text: sYen(pl), cls: pl < 0 ? "neg" : "" }, { text: s.cost ? sPct(pl / s.cost) : "—", cls: pl < 0 ? "neg" : "" }];
+  });
+  $("histTable").replaceChildren(table(["日付", "評価額", "元本", "含み損益", "損益率"], rows, [1, 2, 3, 4]));
+}
+
+/* =====================================================================
+   読み込み・保存
+   ===================================================================== */
+function showStatus() {
+  const s = Object.keys(TABLE_LABEL).filter(k => k === "prices" || TEXTS[k]).map(k => `${TEXTS[k] ? "✓" : "—"} ${TABLE_LABEL[k]}`).join("　");
+  $("status").textContent = Object.values(TEXTS).some(Boolean) ? s : "";
+}
+function rebuild() {
+  showStatus();
+  try {
+    MODEL = buildModel(TEXTS);
+    render();
+  } catch (e) {
+    const w = el("div", { class: "warn" }); w.append(el("b", {}, "表示できませんでした"), el("div", {}, e.message));
+    $("msg").replaceChildren(w);
+  }
+}
+// 価格表の候補が複数あるとき：銘柄リスト・取引に出てくる銘柄名を見出しに一番多く含む表を選ぶ
+function pickPrices(cands) {
+  if (cands.length === 1) return cands[0];
+  const known = new Set();
+  try { if (TEXTS.master) for (const k of parseMaster(TEXTS.master).keys()) known.add(k); } catch { /* 無視 */ }
+  try { if (TEXTS.trades) for (const t of parseTrades(TEXTS.trades).trades) known.add(t.name); } catch { /* 無視 */ }
+  let best = null, bs = -1;
+  for (const text of cands) {
+    let score = -1;
+    try {
+      const P = parsePrices(text);
+      score = P.order.filter(n => known.has(n)).length * 1e6 + P.order.length * 1e3 + P.dates.length / 1e3;
+    } catch { /* 価格表として読めない */ }
+    if (score > bs) { bs = score; best = text; }
+  }
+  return best;
+}
+/* =====================================================================
+   保存：IndexedDB（使えなければ localStorage）。パスコードを設定すると AES-GCM で暗号化して保存する
+   ===================================================================== */
+const Store = {
+  db: null, kind: "",
+  async open() {
+    try {
+      if (!("indexedDB" in globalThis)) throw new Error("no idb");
+      this.db = await new Promise((res, rej) => {
+        const r = indexedDB.open("portfolio", 1);
+        r.onupgradeneeded = () => r.result.createObjectStore("kv");
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+      this.kind = "IndexedDB";
+    } catch { this.kind = "localStorage"; }
+  },
+  req(mode, fn) {
+    return new Promise((res, rej) => {
+      const tx = this.db.transaction("kv", mode), r = fn(tx.objectStore("kv"));
+      tx.oncomplete = () => res(r && r.result);
+      tx.onerror = () => rej(tx.error);
+    });
+  },
+  async get(k) {
+    if (this.kind !== "IndexedDB") { const v = localStorage.getItem("pf3." + k); return v ? JSON.parse(v) : null; }
+    return (await this.req("readonly", st => st.get(k))) ?? null;
+  },
+  async set(k, v) {
+    if (this.kind !== "IndexedDB") return localStorage.setItem("pf3." + k, JSON.stringify(v));
+    return this.req("readwrite", st => st.put(v, k));
+  },
+  async del(k) {
+    if (this.kind !== "IndexedDB") return localStorage.removeItem("pf3." + k);
+    return this.req("readwrite", st => st.delete(k));
+  },
+};
+const CRYPTO_OK = !!(globalThis.crypto && globalThis.crypto.subtle);
+const enc = new TextEncoder(), dec = new TextDecoder();
+const b64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = (s) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function deriveKey(pass, salt) {
+  const base = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 250000, hash: "SHA-256" }, base,
+    { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function encryptTexts(texts, key, salt) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(JSON.stringify(texts)));
+  return { enc: 1, salt: b64(salt), iv: b64(iv), ct: b64(new Uint8Array(ct)) };
+}
+async function decryptTexts(rec, key) {
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(rec.iv) }, key, unb64(rec.ct));
+  return JSON.parse(dec.decode(pt));
+}
+let KEY = null, SALT = null;   // パスコードから作った鍵（ページを開いている間だけメモリに置く）
+
+async function save() {
+  const texts = { prices: TEXTS.prices, master: TEXTS.master, trades: TEXTS.trades };
+  try {
+    await Store.set("data", KEY ? await encryptTexts(texts, KEY, SALT) : { enc: 0, texts });
+  } catch (e) {
+    const w = el("div", { class: "warn" });
+    w.append(el("b", {}, "この端末に保存できませんでした"), el("div", {}, "表示はできていますが、次に開いたときは貼り付け直しが必要です。（" + (e && e.message || e) + "）"));
+    $("msg").prepend(w);
+  }
+  showSettings();
+}
+function persist() { save(); }
+
+function showSettings() {
+  $("storeKind").textContent = Store.kind || "—";
+  $("pwState").textContent = !CRYPTO_OK ? "この画面では使えません（公開したページで使えます）" : KEY ? "設定済み（暗号化して保存）" : "なし";
+  $("pwSet").textContent = KEY ? "パスコードを変更" : "パスコードを設定";
+  $("pwSet").hidden = !CRYPTO_OK;
+  $("pwRemove").hidden = !KEY;
+  $("lockNow").hidden = !KEY;
+}
+
+/* パスコードの入力パネル（解除・設定・変更・ロック解除で共用） */
+let lockMode = "";
+function openLock(mode) {
+  lockMode = mode;
+  const T = {
+    unlock: ["パスコードを入力", "保存したデータは暗号化されています。パスコードを入力してください。"],
+    set: [KEY ? "新しいパスコード" : "パスコードを設定", "4文字以上。忘れるとこの端末の保存データは開けなくなります（Numbersから貼り付け直せば元に戻ります）。"],
+    remove: ["パスコードを解除", "今のパスコードを入力してください。解除すると、暗号化せずに保存します。"],
+  }[mode];
+  $("lockTitle").textContent = T[0]; $("lockMsg").textContent = T[1];
+  $("pw1").value = ""; $("pw2").value = ""; $("pw2").hidden = mode !== "set";
+  $("lockForgot").hidden = mode !== "unlock";
+  $("lockPanel").hidden = false; $("pw1").focus();
+}
+async function lockOk() {
+  const p1 = $("pw1").value, p2 = $("pw2").value, msg = $("lockMsg");
+  try {
+    if (lockMode === "unlock") {
+      const rec = await Store.get("data");
+      const salt = unb64(rec.salt), key = await deriveKey(p1, salt);
+      const texts = await decryptTexts(rec, key).catch(() => null);
+      if (!texts) { msg.textContent = "パスコードが違います。"; return; }
+      KEY = key; SALT = salt; TEXTS = texts;
+      $("lockPanel").hidden = true; showSettings(); rebuild();
+    } else if (lockMode === "set") {
+      if (p1.length < 4) { msg.textContent = "4文字以上にしてください。"; return; }
+      if (p1 !== p2) { msg.textContent = "2回の入力が一致しません。"; return; }
+      SALT = crypto.getRandomValues(new Uint8Array(16)); KEY = await deriveKey(p1, SALT);
+      $("lockPanel").hidden = true; await save();
+    } else if (lockMode === "remove") {
+      const key = await deriveKey(p1, SALT), rec = await Store.get("data");
+      const ok = rec && rec.enc ? await decryptTexts(rec, key).then(() => true, () => false) : true;
+      if (!ok) { msg.textContent = "パスコードが違います。"; return; }
+      KEY = null; SALT = null;
+      $("lockPanel").hidden = true; await save();
+    }
+  } catch (e) { msg.textContent = "エラー：" + (e && e.message || e); }
+}
+$("lockOk").addEventListener("click", lockOk);
+$("pw1").addEventListener("keydown", (e) => { if (e.key === "Enter" && $("pw2").hidden) lockOk(); });
+$("pw2").addEventListener("keydown", (e) => { if (e.key === "Enter") lockOk(); });
+$("lockCancel").addEventListener("click", () => { $("lockPanel").hidden = true; });
+$("lockForgot").addEventListener("click", async () => {
+  if (!confirm("この端末に保存した表を消去します。Numbersから貼り付け直せば元に戻ります。よろしいですか？")) return;
+  await Store.del("data"); location.reload();
+});
+$("pwSet").addEventListener("click", () => openLock("set"));
+$("pwRemove").addEventListener("click", () => openLock("remove"));
+$("lockNow").addEventListener("click", () => location.reload());
+$("file").addEventListener("change", async (ev) => {
+  const files = [...ev.target.files]; ev.target.value = "";
+  const texts = [];
+  try {
+    for (const f of files) {
+      const buf = await f.arrayBuffer();
+      if (/\.zip$/i.test(f.name) || new Uint8Array(buf.slice(0, 2)).join() === "80,75") texts.push(...(await unzip(buf)).map(x => x.text));
+      else texts.push(decode(buf));
+    }
+  } catch (e) {
+    const w = el("div", { class: "warn" }); w.append(el("b", {}, "ファイルを読めませんでした"), el("div", {}, e.message));
+    $("msg").replaceChildren(w); return;
+  }
+  ingest(texts);
+});
+function ingest(texts) {
+  // 取引・銘柄リストは見出しで判別。それ以外の表（計算用シートなど）は価格表の「候補」として扱う
+  const candidates = [], got = [];
+  for (const t of texts) {
+    if (!t || !t.trim()) continue;
+    const c = classify(t);
+    if (c.kind === "prices") candidates.push(c.text); else { TEXTS[c.kind] = c.text; got.push(c.kind); }
+  }
+  // 価格表として読めないもの（値の1行だけ、など）で保存済みの価格表を上書きしない
+  const valid = candidates.filter(t => { try { parsePrices(t); return true; } catch { return false; } });
+  if (valid.length) { TEXTS.prices = pickPrices(valid); got.push("prices"); }
+  if (!got.length) {
+    const w = el("div", { class: "warn" });
+    w.append(el("b", {}, "表として読み込めませんでした"),
+      el("div", {}, "見出しの行を含めて、表全体を選んでコピーしてください（表をタップ → 左上の ○ をタップ → コピー）。"));
+    $("msg").replaceChildren(w);
+    return;
+  }
+  persist(); rebuild();
+  if (got.length) $("status").textContent = `「${got.map(k => TABLE_LABEL[k]).join("」「")}」を更新しました。　` + $("status").textContent;
+}
+
+/* 貼り付け：クリップボードを直接読む。読めないとき（許可なし等）は貼り付け欄を出す */
+// 貼り付け：ボタン →（Safari が出す）吹き出しの「ペースト」の2タップで読み込む。
+// 吹き出しを待っている間は案内を出す。読めなかったとき（吹き出しを閉じた等）だけ入力欄を開く
+// （先に入力欄を開くと、iPhone ではキーボードが出て吹き出しが消えることがあるため）
+$("paste").addEventListener("click", async () => {
+  $("pastePanel").hidden = true;
+  $("pasteHint").hidden = false;
+  try {
+    const t = await navigator.clipboard.readText();
+    if (!t || !t.trim()) throw new Error("empty");
+    ingest([t]);
+  } catch {
+    $("pastePanel").hidden = false;
+    $("pasteBox").value = "";
+    $("pasteBox").focus();
+  } finally {
+    $("pasteHint").hidden = true;
+  }
+});
+const pasteText = (ev) => {
+  const t = ev.clipboardData && ev.clipboardData.getData("text/plain");
+  if (!t || !t.trim()) return;
+  ev.preventDefault();
+  $("pastePanel").hidden = true;
+  ingest([t]);
+};
+$("pasteBox").addEventListener("paste", (ev) => { ev.stopPropagation(); pasteText(ev); });
+// 画面のどこでも ⌘V で読み込む（パスコード入力中などの入力欄は除く）
+document.addEventListener("paste", (ev) => {
+  const tag = (ev.target && ev.target.tagName) || "";
+  if (/^(INPUT|TEXTAREA)$/.test(tag) || !$("lockPanel").hidden) return;
+  pasteText(ev);
+});
+$("pasteClose").addEventListener("click", () => { $("pastePanel").hidden = true; });
+// サンプルは表示するだけで保存しない（自分のデータは、ページを開き直せば戻る）
+const showSample = () => {
+  TEXTS = sampleTexts(); rebuild();
+  // 画面上部に「サンプルを閉じる」を出す。閉じると保存データ（なければ最初の案内）に戻る
+  const st = $("status"); st.replaceChildren();
+  const close = el("button", { class: "btn ghost", id: "sampleClose" }, "サンプルを閉じる");
+  close.addEventListener("click", () => location.reload());
+  st.append(el("span", {}, "サンプルを表示中です（保存はしていません）。　"), close);
+};
+$("sample").addEventListener("click", showSample);
+$("sample2").addEventListener("click", () => { showSample(); scrollTo(0, 0); });
+const clearAll = async () => {
+  if (!confirm("この端末に保存した表と目標比率を消去しますか？（パスコードも解除されます）")) return;
+  Object.values(LS).forEach(k => localStorage.removeItem(k));
+  await Store.del("data");
+  location.reload();
+};
+$("clear").addEventListener("click", clearAll);
+$("clearTop").addEventListener("click", clearAll);   // 画面上部の「消去」ボタン（下の「保存したデータを消去」と同じ）
+$("spanMode").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button"); if (!b || !MODEL) return;
+  SPAN_MODE = b.dataset.v;
+  $("spanMode").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  render();
+});
+$("kMode").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button"); if (!b || !MODEL) return;
+  K_MODE = b.dataset.v;
+  $("kMode").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  render();
+});
+$("range").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button"); if (!b || !MODEL) return;
+  RANGE = +b.dataset.m;
+  $("range").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  render();
+});
+let rzT; addEventListener("resize", () => { clearTimeout(rzT); rzT = setTimeout(() => MODEL && render(), 150); });
+
+/* =====================================================================
+   サンプル（2026年の架空データ）
+   ===================================================================== */
+function sampleTexts() {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const names = ["NYダウ平均", "NASDAQ", "S&P500", "米ドル", "ユーロ", "日経平均", "TOPIX",
+    "個別株A", "個別株B", "投資信託A", "投資信託B", "確定拠出年金A"];
+  const start = [42000, 19000, 5900, 150, 160, 39000, 2750, 3200, 1100, 21000, 16500, 14000];
+  const drift = [0.0004, 0.0006, 0.0005, 0, 0, 0.0003, 0.0003, 0.0007, -0.0002, 0.0006, 0.0004, 0.0004];
+  const vol = [0.009, 0.013, 0.01, 0.005, 0.005, 0.012, 0.01, 0.016, 0.014, 0.01, 0.009, 0.007];
+  const cur = [...start];
+  const deps = [["普通預金A", "本人", 1200000, 40000], ["普通預金B", "妻", 600000, 15000]];  // 名前, 名義, 初期残高, 毎月の増減
+  const depBal = deps.map(d => d[2]);
+  const lines = ["日付,曜日," + names.concat(deps.map(d => d[0])).join(",")];
+  const wd = "日月火水木金土";
+  const priceOf = {};
+  for (let d = new Date(Date.UTC(2026, 0, 1)); d <= new Date(Date.UTC(2026, 11, 11)); d.setUTCDate(d.getUTCDate() + 1)) {
+    const iso = d.toISOString().slice(0, 10), w = d.getUTCDay();
+    const cells = [iso.replace(/-/g, "/"), wd[w] + "曜日"];
+    // 預金は毎月25日（と初日）だけ残高を記入、それ以外は空欄
+    const depCells = deps.map((d, k) => {
+      if (iso.slice(8) !== "25" && iso !== "2026-01-01") return "";
+      if (iso !== "2026-01-01") depBal[k] += d[3] + Math.round((rnd() - 0.5) * 60000);
+      return depBal[k];
+    });
+    if (w === 0 || w === 6) { lines.push(cells.concat(names.map(() => ""), depCells).join(",")); continue; }
+    names.forEach((n, i) => { cur[i] *= 1 + drift[i] + (rnd() - 0.5) * 2 * vol[i]; });
+    priceOf[iso] = Object.fromEntries(names.map((n, i) => [n, cur[i]]));
+    lines.push(cells.concat(cur.map((v, i) => (i === 3 || i === 4 ? v.toFixed(2) : Math.round(v))), depCells).join(","));
+  }
+  const master = ["銘柄,種類,資産クラス,単位,名義",
+    "NYダウ平均,指標,,", "NASDAQ,指標,,", "S&P500,指標,,", "米ドル,為替,,", "ユーロ,為替,,", "日経平均,指標,,", "TOPIX,指標,,",
+    "個別株A,個別株,国内株式,1", "個別株B,個別株,国内株式,1", "投資信託A,投資信託,先進国株式,10000",
+    "投資信託B,投資信託,新興国株式,10000", "確定拠出年金A,確定拠出年金,先進国株式,10000"].concat(deps.map(d => `${d[0]},預金,現金,1,${d[1]}`)).join("\n");
+  const T = ["日付,名義,口座,銘柄,区分,数量,金額",
+    "2026/01/05,本人,特定,個別株A,残高,300,900000",
+    "2026/01/05,本人,NISA,投資信託A,残高,1000000,1800000",
+    "2026/01/05,本人,iDeCo,確定拠出年金A,残高,700000,850000",
+    "2026/01/05,妻,NISA,投資信託B,残高,600000,900000",
+    "2026/01/05,妻,特定,個別株B,残高,500,520000"];
+  const tradingDays = Object.keys(priceOf);
+  for (let mth = 1; mth <= 12; mth++) {   // 毎月の積立
+    const d = tradingDays.find(x => x >= `2026-${String(mth).padStart(2, "0")}-10`); if (!d) continue;
+    const p = priceOf[d];
+    T.push(`${d.replace(/-/g, "/")},本人,NISA,投資信託A,積立,${Math.floor(100000 / p["投資信託A"] * 10000)},100000`);
+    T.push(`${d.replace(/-/g, "/")},妻,NISA,投資信託B,積立,${Math.floor(50000 / p["投資信託B"] * 10000)},50000`);
+    T.push(`${d.replace(/-/g, "/")},本人,iDeCo,確定拠出年金A,積立,${Math.floor(23000 / p["確定拠出年金A"] * 10000)},23000`);
+  }
+  T.push(`2026/06/15,本人,特定,個別株A,売,100,${Math.round(priceOf["2026-06-15"]["個別株A"] * 100)}`);
+  return { prices: lines.join("\n"), master, trades: T.join("\n") };
+}
+
+/* 起動時：前回読み込んだ表を復元（古い localStorage の保存分は IndexedDB に移す） */
+(async () => {
+  await Store.open();
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch { /* 任意 */ }
+  let rec = await Store.get("data").catch(() => null);
+  if (!rec) {
+    const old = {};
+    for (const k of ["prices", "master", "trades"]) old[k] = localStorage.getItem(LS[k]);
+    if (Object.values(old).some(Boolean)) {
+      rec = { enc: 0, texts: old };
+      try { await Store.set("data", rec); for (const k of ["prices", "master", "trades"]) localStorage.removeItem(LS[k]); } catch { /* 移行できなければそのまま */ }
+    }
+  }
+  if (rec && rec.enc) { SALT = unb64(rec.salt); showSettings(); openLock("unlock"); return; }
+  showSettings();
+  if (rec) { TEXTS = rec.texts; if (Object.values(TEXTS).some(Boolean)) rebuild(); }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'">
+<title>平均取得単価の計算</title>
+<style>
+  :root { --bg:#f5f5f3; --card:#fcfcfb; --text:#222; --sub:#6b6b66; --line:#e4e4e1; --acc:#2a78d6; --warn:#b4471b; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#1b1b1a; --card:#242423; --text:#eee; --sub:#a9a89f; --line:#3a3a38; --acc:#5a9cf0; --warn:#f08a5d; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.6 -apple-system, "Hiragino Sans", sans-serif; padding: env(safe-area-inset-top) 12px 40px; }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 16px 4px 4px; }
+  .note { color: var(--sub); font-size: 13px; margin: 0 4px 12px; }
+  .card { background: var(--card); border-radius: 14px; padding: 14px; margin: 12px 0; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  label { font-size: 13px; color: var(--sub); display: block; }
+  input, select, textarea, button { font: inherit; color: inherit; }
+  input, select, textarea { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  textarea { min-height: 140px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  button { padding: 9px 14px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
+  button.primary { background: var(--acc); color: #fff; border-color: var(--acc); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  .scroll { overflow-x: auto; }
+  .warn { color: var(--warn); font-size: 13px; white-space: pre-line; }
+  .ok { color: #1baf7a; }
+  .big { font-size: 18px; font-weight: 600; }
+  .tabs { display: flex; gap: 6px; margin: 12px 0 0; }
+  .tab { flex: 1; border-radius: 10px; }
+  .tab.on { background: var(--acc); color: #fff; border-color: var(--acc); font-weight: 600; }
+  code { font-size: 12px; background: var(--bg); padding: 1px 4px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>平均取得単価の計算</h1>
+  <p class="note">取引履歴または残高から、毎日の「取得単価・数量・売却額」を作り、Numbersの茶色のセットに貼れる形にします。<br>
+  このページは通信しません。入力した内容は保存されず、閉じると消えます。</p>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" class="tab on" data-tab="trade" aria-selected="true">取引から計算</button>
+    <button role="tab" class="tab" data-tab="snap" aria-selected="false">残高から計算</button>
+  </nav>
+
+  <section class="card" id="pane-trade">
+    <h2>1. 取引を入力</h2>
+    <p class="note" style="margin:0 0 8px">取引履歴（約定日・口数・単価）が分かる場合に使います。</p>
+    <div class="grid">
+      <div><label>約定日</label><input type="date" id="fDate"></div>
+      <div><label>区分</label><select id="fKind"><option value="買">買（積立・再投資も）</option><option value="売">売（解約）</option></select></div>
+      <div><label>口数（株数）</label><input inputmode="decimal" id="fQty" placeholder="29821"></div>
+      <div><label>単価（基準価額）</label><input inputmode="decimal" id="fPrice" placeholder="33534"></div>
+      <div><label>金額（任意）</label><input inputmode="decimal" id="fAmt" placeholder="空欄なら自動"></div>
+    </div>
+    <div class="btns"><button class="primary" id="addBtn">追加</button></div>
+    <p class="note" style="margin-top:10px">追加した取引は下の欄に1行ずつ入ります。Numbersなどで作った表（約定日・区分・口数・単価・金額）を、まとめて貼り付けてもかまいません。</p>
+    <textarea id="trades" placeholder="2025/08/04	買	29821	33534
+2025/09/01	買	28900	34600
+2026/03/10	売	10000	36000	35990"></textarea>
+    <p class="note">
+      ・区分が「売」「解約」でない行は買いとして扱います。口数にマイナスを付けても売りになります。<br>
+      ・金額：買いは支払った金額（手数料込み）、売りは受け取った金額です。空欄なら 口数×単価÷単位 で計算します。<br>
+      ・履歴より前から持っていた分は、その日付で「買」として、そのときの口数と平均取得単価を1行入れてください。
+    </p>
+  </section>
+
+  <section class="card" id="pane-snap" hidden>
+    <h2>1. 残高を入力</h2>
+    <p class="note" style="margin:0 0 8px">その日の「トータル口数」と「トータル取得金額」だけ分かる場合に使います。<br>取得単価 ＝ トータル取得金額 ÷ トータル口数 × 単位（小数点第一位を四捨五入）</p>
+    <div class="grid">
+      <div><label>日付</label><input type="date" id="sDate"></div>
+      <div><label>トータル口数（株数）</label><input inputmode="decimal" id="sQty" placeholder="58721"></div>
+      <div><label>トータル取得金額（円）</label><input inputmode="decimal" id="sAmt" placeholder="200000"></div>
+    </div>
+    <div class="btns"><button class="primary" id="sAddBtn">追加</button></div>
+    <p class="note" style="margin-top:10px">追加した残高は下の欄に1行ずつ入ります（日付・トータル口数・トータル取得金額）。まとめて貼り付けてもかまいません。</p>
+    <textarea id="snaps" placeholder="2025/08/04	29821	100000
+2025/09/01	58721	200000
+2025/10/01	86721	300000"></textarea>
+    <p class="note">
+      ・入れた日から次の日付の前日まで、同じ数量・取得単価が続きます。<br>
+      ・全部売った日は、トータル口数 0・トータル取得金額 0 の行を入れてください。<br>
+      ・売却額は残高からは計算できないので、空欄になります。売った場合は、売却額の列はNumbersで直接入れてください。
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>2. 設定</h2>
+    <div class="grid">
+      <div><label>単位</label><select id="unit"><option value="10000">10000（投資信託・1万口あたり）</option><option value="1">1（株式）</option></select></div>
+      <div><label>出力の開始日（Numbersの21行目）</label><input type="date" id="start" value="2020-01-01"></div>
+      <div><label>出力の終了日</label><input type="date" id="end"></div>
+      <div><label>出力する列</label><select id="cols"><option value="3">取得単価・数量・売却額</option><option value="2">取得単価・数量</option></select></div>
+    </div>
+    <div class="grid" style="margin-top:8px">
+      <div><label>確認用：今の口数（任意）</label><input inputmode="decimal" id="chkQty"></div>
+      <div><label>確認用：今の平均取得単価（任意）</label><input inputmode="decimal" id="chkAvg"></div>
+    </div>
+    <div class="btns"><button class="primary" id="calcBtn">計算</button><button id="clearBtn">消去</button></div>
+    <p class="warn" id="msg"></p>
+  </section>
+
+  <section class="card" id="resCard" hidden>
+    <h2>3. 結果</h2>
+    <p id="summary"></p>
+    <div class="scroll"><table id="tbl"></table></div>
+    <div class="btns">
+      <button class="primary" id="copyBtn">貼り付け用をコピー</button>
+      <button id="dlBtn">テキストで保存</button>
+    </div>
+    <p class="note" id="howto"></p>
+    <textarea id="out" readonly style="min-height:80px"></textarea>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const pad = (n) => String(n).padStart(2, "0");
+const toKey = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
+const today = new Date();
+$("end").value = toKey(today.getFullYear(), today.getMonth() + 1, today.getDate());
+
+const DATE_RE = /(\d{4})\s*[\/\-.年]\s*(\d{1,2})\s*[\/\-.月]\s*(\d{1,2})/;
+const numOf = (s) => {
+  const t = String(s).replace(/[,，円口株\s]/g, "").replace(/[０-９．－]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace("ー", "-");
+  if (!/^[-+]?\d+(\.\d+)?$/.test(t)) return NaN;
+  return Number(t);
+};
+
+// 取引の行を読む（タブ区切り推奨。タブが無ければ空白区切り、空白も無ければカンマ区切り）
+function parseTrades(text) {
+  const trades = [], errors = [];
+  text.split(/\r?\n/).forEach((raw, i) => {
+    const line = raw.trim();
+    if (!line) return;
+    const m = line.match(DATE_RE);
+    if (!m) { errors.push(`${i + 1}行目：日付が読めません「${line}」`); return; }
+    const date = toKey(+m[1], +m[2], +m[3]);
+    const rest = line.replace(m[0], " ");
+    const tokens = rest.includes("\t") ? rest.split("\t").flatMap((x) => x.trim().split(/\s+/)) : /\s/.test(rest.trim()) ? rest.trim().split(/\s+/) : rest.split(",");
+    let sell = /売|解約|sell/i.test(rest);
+    const nums = tokens.map(numOf).filter(Number.isFinite);
+    if (/残高|合計|トータル/.test(rest)) {
+      const [qty, amt] = nums;
+      if (!(qty >= 0) || !(amt >= 0) || nums.length < 2) { errors.push(`${i + 1}行目：残高はトータル口数とトータル取得金額を入れてください「${line}」`); return; }
+      trades.push({ date, snap: true, sell: false, qty, price: NaN, amt, line: i + 1 });
+      return;
+    }
+    if (nums.length < 2) { errors.push(`${i + 1}行目：口数と単価が読めません「${line}」`); return; }
+    let [qty, price, amt] = nums;
+    if (qty < 0) { sell = true; qty = -qty; }
+    if (!(qty > 0) || !(price > 0)) { errors.push(`${i + 1}行目：口数・単価は正の数にしてください「${line}」`); return; }
+    trades.push({ date, sell, qty, price, amt: Number.isFinite(amt) && amt > 0 ? amt : NaN, line: i + 1 });
+  });
+  trades.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (rank(a) - rank(b)) || (a.line - b.line));
+  return { trades, errors };
+}
+
+const rank = (t) => t.snap ? 2 : t.sell ? 1 : 0;   // 同じ日は 買 → 売 → 残高 の順
+// 移動平均法：買うたびに 取得単価 =（前の取得額 + 今回の金額）÷ 新しい口数 × 単位。売っても取得単価は変えない
+function computeSteps(trades, unit) {
+  let qty = 0, avg = NaN, sold = 0;
+  const steps = [], errors = [];
+  for (const t of trades) {
+    const amt = Number.isFinite(t.amt) || t.snap ? t.amt : t.qty * t.price / unit;
+    if (t.snap) {
+      qty = t.qty;
+      avg = qty > 0 ? Math.round(t.amt / qty * unit) : avg;
+    } else if (t.sell) {
+      if (t.qty > qty + 1e-9) { errors.push(`${t.date}：保有 ${fmt(qty)} より多く売っています（${t.line}行目）`); }
+      qty = Math.max(0, qty - t.qty);
+      sold += amt;
+    } else {
+      const prevCost = qty > 0 && Number.isFinite(avg) ? qty * avg / unit : 0;
+      qty += t.qty;
+      avg = Math.round((prevCost + amt) / qty * unit);   // 小数点第一位を四捨五入して整数（次の計算もこの値を使う）
+    }
+    steps.push({ ...t, amt, qtyAfter: qty, avgAfter: avg, soldAfter: sold });
+  }
+  return { steps, errors };
+}
+
+function dailyRows(steps, start, end) {
+  const [sy, sm, sd] = start.split("-").map(Number), [ey, em, ed] = end.split("-").map(Number);
+  let t = Date.UTC(sy, sm - 1, sd); const tEnd = Date.UTC(ey, em - 1, ed);
+  const rows = []; let k = 0, cur = null;
+  while (t <= tEnd) {
+    const d = new Date(t), key = toKey(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+    while (k < steps.length && steps[k].date <= key) cur = steps[k++];
+    rows.push({ key, cur });
+    t += 86400000;
+  }
+  return rows;
+}
+
+const fmt = (x, dig = 0) => Number.isFinite(x) ? x.toLocaleString("ja-JP", { maximumFractionDigits: dig }) : "—";
+const fmtAvg = (x) => Number.isFinite(x) ? x.toLocaleString("ja-JP", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—";
+
+let lastText = "";
+function calc() {
+  const msg = [];
+  const unit = Number($("unit").value), cols = Number($("cols").value);
+  const start = $("start").value, end = $("end").value;
+  if (!start || !end || start > end) { $("msg").textContent = "開始日と終了日を確認してください。"; return; }
+  const { trades, errors } = parseTrades(inputText());
+  msg.push(...errors);
+  if (!trades.length) { $("msg").textContent = [...msg, "取引がありません。"].join("\n"); $("resCard").hidden = true; return; }
+  const { steps, errors: e2 } = computeSteps(trades, unit);
+  msg.push(...e2);
+  if (steps[0].date < start) msg.push(`開始日 ${start} より前の取引も計算に含めています（開始日の行はその時点の値から始まります）。`);
+
+  const rows = dailyRows(steps, start, end);
+  const lines = rows.map(({ cur }) => {
+    if (!cur) return cols === 3 ? "\t\t" : "\t";
+    const a = Number.isFinite(cur.avgAfter) ? cur.avgAfter.toFixed(2) : "";
+    const q = String(Math.round(cur.qtyAfter * 1e6) / 1e6);
+    const s = cur.soldAfter > 0 ? String(Math.round(cur.soldAfter)) : "";
+    return cols === 3 ? `${a}\t${q}\t${s}` : `${a}\t${q}`;
+  });
+  lastText = lines.join("\n") + "\n";
+  $("out").value = lastText;
+
+  const last = steps[steps.length - 1];
+  let sum = `最終（${last.date} 時点）：数量 <span class="big">${fmt(last.qtyAfter, 4)}</span>　取得単価 <span class="big">${fmtAvg(last.avgAfter)}</span>　売却額累計 ${fmt(last.soldAfter)}円`;
+  const cq = numOf($("chkQty").value), ca = numOf($("chkAvg").value);
+  if (Number.isFinite(cq) || Number.isFinite(ca)) {
+    const parts = [];
+    if (Number.isFinite(cq)) parts.push(`口数の差 ${fmt(last.qtyAfter - cq, 4)}`);
+    if (Number.isFinite(ca)) parts.push(`取得単価の差 ${fmt(last.avgAfter - ca, 2)}`);
+    const good = (!Number.isFinite(cq) || Math.abs(last.qtyAfter - cq) < 0.5) && (!Number.isFinite(ca) || Math.abs(last.avgAfter - ca) <= Math.max(5, ca * 0.002));
+    sum += `<br>${good ? '<span class="ok">証券会社の値とほぼ一致</span>' : '<span class="warn">証券会社の値とずれています（取引の抜けや入力ミスがないか確認してください）</span>'}：${parts.join("、")}`;
+  }
+  $("summary").innerHTML = sum;
+
+  const tbl = $("tbl"); tbl.replaceChildren();
+  const head = tbl.insertRow(); ["約定日", "区分", "口数", "単価", "金額", "→数量", "→取得単価"].forEach((h) => { const th = document.createElement("th"); th.textContent = h; head.appendChild(th); });
+  for (const s of steps) {
+    const tr = tbl.insertRow();
+    [s.date, s.snap ? "残高" : s.sell ? "売" : "買", fmt(s.qty, 4), fmt(s.price, 2), fmt(s.amt), fmt(s.qtyAfter, 4), fmtAvg(s.avgAfter)].forEach((v) => { tr.insertCell().textContent = v; });
+  }
+  $("howto").innerHTML = `${rows.length}行（${start}〜${end}）。Numbersで、茶色のセットの<b>「・取得単価」の列の21行目</b>（${start} の行）を選んでペーストしてください。` + (cols === 3 ? "右の「数量」「売却額」の列まで一緒に入ります。" : "右の「数量」の列まで一緒に入ります。") + "<br>※最初の取引より前の日は空欄になります。";
+  $("msg").textContent = msg.join("\n");
+  $("resCard").hidden = false;
+}
+
+async function copyOut() {
+  try { await navigator.clipboard.writeText(lastText); $("copyBtn").textContent = "コピーしました"; }
+  catch { const ta = $("out"); ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length); const ok = document.execCommand && document.execCommand("copy"); $("copyBtn").textContent = ok ? "コピーしました" : "下の欄を全選択してコピーしてください"; }
+  setTimeout(() => { $("copyBtn").textContent = "貼り付け用をコピー"; }, 2500);
+}
+
+const appendLine = (ta, cells) => { ta.value = (ta.value.trim() ? ta.value.replace(/\s*$/, "\n") : "") + cells.join("\t") + "\n"; };
+$("addBtn").addEventListener("click", () => {
+  const d = $("fDate").value, q = $("fQty").value.trim(), p = $("fPrice").value.trim(), a = $("fAmt").value.trim();
+  if (!d || !q || !p) { $("msg").textContent = "約定日・口数・単価を入れてください。"; return; }
+  appendLine($("trades"), [d.replace(/-/g, "/"), $("fKind").value, q, p, a].filter((x, i) => i < 4 || x));
+  $("fQty").value = $("fPrice").value = $("fAmt").value = ""; $("msg").textContent = "";
+});
+$("sAddBtn").addEventListener("click", () => {
+  const d = $("sDate").value, q = $("sQty").value.trim(), a = $("sAmt").value.trim();
+  if (!d || !q || !a) { $("msg").textContent = "日付・トータル口数・トータル取得金額を入れてください。"; return; }
+  appendLine($("snaps"), [d.replace(/-/g, "/"), q, a]);
+  $("sQty").value = $("sAmt").value = ""; $("msg").textContent = "";
+});
+let mode = "trade";
+document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => {
+  mode = b.dataset.tab;
+  document.querySelectorAll(".tab").forEach((x) => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", on); });
+  $("pane-trade").hidden = mode !== "trade"; $("pane-snap").hidden = mode !== "snap";
+  $("resCard").hidden = true; $("msg").textContent = "";
+}));
+// 残高タブの行（日付・口数・取得金額）を「日付 残高 口数 取得金額」にして共通の読み込みに渡す
+const inputText = () => mode === "trade" ? $("trades").value
+  : $("snaps").value.split(/\r?\n/).map((l) => { const m = l.match(DATE_RE); return m ? l.replace(m[0], m[0] + "\t残高\t") : l; }).join("\n");
+$("calcBtn").addEventListener("click", calc);
+$("copyBtn").addEventListener("click", copyOut);
+$("dlBtn").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lastText], { type: "text/plain" }));
+  a.download = "avg_paste.txt"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$("clearBtn").addEventListener("click", () => {
+  ["trades", "snaps", "out", "chkQty", "chkAvg", "fQty", "fPrice", "fAmt", "sQty", "sAmt"].forEach((id) => { $(id).value = ""; });
+  lastText = ""; $("resCard").hidden = true; $("msg").textContent = "";
+});
+</script>
+</body>
+</html>
