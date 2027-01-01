@@ -119,6 +119,23 @@ details.day > .scroll, details.day > p { padding: 0 0 10px; }
 .wx-legend { margin-top: 8px; font-size: 13px; }
 .wx-legend summary { cursor: pointer; color: var(--text-secondary); }
 td.b { font-weight: 700; }
+.two { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
+.two b { font-weight: 600; } .two small { font-size: 11px; }
+/* スマホ：全体を少し詰める */
+@media (max-width: 520px) {
+  main { padding: 10px 8px 40px; }
+  .card { padding: 12px 10px; margin-bottom: 10px; border-radius: 14px; }
+  .card h2 { font-size: 15px; margin-bottom: 8px; }
+  .kpis { gap: 8px; margin-bottom: 10px; }
+  .kpi { padding: 12px; }
+  .kpi.hero .val { font-size: 30px; }
+  .dayrow { font-size: 16px; }
+  table { font-size: 12px; }
+  th { font-size: 11px; padding: 5px 4px; }
+  td { padding: 5px 4px; }
+  .wx { font-size: 17px; }
+  .wx-legend { font-size: 12px; }
+}
 .hint { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: var(--surface-1); font-size: 14px; text-align: right; }
 .neg { color: var(--neg); }
 .plrow { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
@@ -211,7 +228,11 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
     <section class="card" id="w7Card" hidden>
       <h2>直近1週間の推移<small id="w7Note"></small></h2>
       <div class="chart" id="w7Line"></div>
-      <div class="scroll" id="w7Table" style="margin-top:8px"></div>
+      <div class="scroll" id="w7Table" style="margin-top:6px"></div>
+      <details class="wx-legend">
+        <summary>天気マークの基準</summary>
+        <div class="scroll" id="w7Legend"></div>
+      </details>
     </section>
 
     <section class="card" id="perCard" hidden>
@@ -230,6 +251,10 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
         <button class="chip" aria-pressed="true" data-v="day">日</button><button class="chip" aria-pressed="false" data-v="week">週</button><button class="chip" aria-pressed="false" data-v="month">月</button><button class="chip" aria-pressed="false" data-v="quarter">四半期</button><button class="chip" aria-pressed="false" data-v="half">半期</button><button class="chip" aria-pressed="false" data-v="year">年</button>
       </div>
       <div class="scroll" id="weekTable"></div>
+      <details class="wx-legend">
+        <summary>天気マークの基準</summary>
+        <div class="scroll" id="weekLegend"></div>
+      </details>
     </section>
 
     <section class="card" id="dayCard" hidden>
@@ -311,7 +336,7 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
 
   <footer>
     データはこの端末の中だけで処理され、どこにも送信されません。<br>
-    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2027-01-01a<br>
+    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2027-01-01b<br>
     <button id="pwSet">パスコードを設定</button>
     <button id="pwRemove" hidden>パスコードを解除</button>
     <button id="lockNow" hidden>今すぐロック</button>
@@ -959,18 +984,26 @@ function renderWeek7(m) {
   const fine = hi - lo < 4e4;   // 幅が小さいときは 0.1万 まで出す
   const fmt = (v) => (v / 1e4).toLocaleString("ja-JP", { maximumFractionDigits: fine ? 1 : 0 }) + "万";
   lineChart($("w7Line"), days.map(x => x.d), [{ name: "総資産額", color: "var(--s1)", vals }], {
-    label: "直近1週間の総資産額", fmtAxis: fmt, fmtTip: (s, i) => yen(s.vals[i]), height: 180, left: 56,
+    label: "直近1週間の総資産額", fmtAxis: fmt, fmtTip: (s, i) => yen(s.vals[i]), height: 150, left: 50,
     extraTip: (i) => i > 0 ? [[sYen(vals[i] - vals[i - 1]), "前日比", vals[i] < vals[i - 1] - 0.5]] : [],
   });
   // 一覧は新しい順。前日比は1つ前の日（1週間より前なら、その日以前の記録）と比べる
   const rows = days.map((x, k) => {
     const pv = k > 0 ? days[k - 1].v : (() => { const j = idxAt(H, daysAgo(x.d, 1)); return j >= firstHeld ? sumFor(H[j]).value : NaN; })();
     const df = x.v - pv, r = pv ? df / pv : NaN, ok = Number.isFinite(df);
-    return [dlabelW(x.d) + (x.rec ? "" : "（記録なし）"), yen(x.v),
-      ok ? { text: sYen(df), cls: df < -0.5 ? "neg" : "" } : "—",
-      ok && Number.isFinite(r) ? { text: sPct(r, 2), cls: r < 0 ? "neg" : "" } : "—", ok ? wxCell(r, DAY_TH) : "—"];
+    // 幅を取らないよう、日付は年なし、前日比と率は1つのセルに2段で
+    let dc = el("span", {}, dlabelW(x.d).slice(5) + (x.rec ? "" : "＊"));
+    if (x.rec === false) dc.title = "記録なし（前の日の値）";
+    let cc = "—";
+    if (ok) {
+      cc = el("span", { class: "two" });
+      const cls = df < -0.5 ? "neg" : "";
+      cc.append(el("b", { class: cls }, sYen(df)), el("small", { class: cls }, Number.isFinite(r) ? sPct(r, 2) : "—"));
+    }
+    return [dc, yen(x.v), cc, ok ? wxCell(r, DAY_TH) : "—"];
   }).reverse();
-  $("w7Table").replaceChildren(table(["日付", "資産額", "前日比", "率", "天気"], rows, [1, 2, 3]));
+  $("w7Table").replaceChildren(table(["日付", "資産額", "前日比", ""], rows, [1, 2]));
+  if (days.some(x => !x.rec)) $("w7Table").append(el("p", { class: "muted" }, "＊ 記録のない日（前の日の値のまま）"));
   $("w7Note").textContent = `${dlabelW(days[0].d).slice(5)}〜${dlabelW(today).slice(5)}`;
 }
 
@@ -1369,7 +1402,7 @@ function renderPeriods(m) {
   }
   $("perTable").replaceChildren(table(["期間", "範囲", "増減", "増減率", "天気"], rows, [2, 3]));
   const ths = Object.values(SPANS).map(sp => [sp.label, sp.th]);
-  $("perLegend").replaceChildren(table(["期間", ...WX.map(w => `${w.icon} ${w.name}`)],
+  for (const id of ["perLegend", "w7Legend", "weekLegend"]) $(id).replaceChildren(table(["期間", ...WX.map(w => `${w.icon} ${w.name}`)],
     ths.map(([lab, [t1, t2]]) => [lab, `+${t2}%以上`, `+${t1}%以上`, `±${t1}%未満`, `−${t1}%以下`, `−${t2}%以下`]), []));
 }
 
