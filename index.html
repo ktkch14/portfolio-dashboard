@@ -336,7 +336,7 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
 
   <footer>
     データはこの端末の中だけで処理され、どこにも送信されません。<br>
-    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2027-01-01b<br>
+    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2027-01-01c<br>
     <button id="pwSet">パスコードを設定</button>
     <button id="pwRemove" hidden>パスコードを解除</button>
     <button id="lockNow" hidden>今すぐロック</button>
@@ -380,16 +380,21 @@ const SVGNS = "http://www.w3.org/2000/svg";
 /* =====================================================================
    書式・DOM ヘルパー
    ===================================================================== */
-const yen = (n) => "¥" + Math.round(n).toLocaleString("ja-JP");
-const sYen = (n) => (n > 0.5 ? "+" : n < -0.5 ? "−" : "") + "¥" + Math.abs(Math.round(n)).toLocaleString("ja-JP");
+// 金額は千円単位で表示（1万円未満は 0.1千円 まで）
+const kyen = (a) => (a / 1000).toLocaleString("ja-JP", { maximumFractionDigits: a < 9950 ? 1 : 0 });
+const yen = (n) => (n < 0 && kyen(Math.abs(n)) !== "0" ? "−" : "") + kyen(Math.abs(n)) + "千円";
+const sYen = (n) => { const t = kyen(Math.abs(n)); return (t === "0" ? "" : n > 0 ? "+" : "−") + t + "千円"; };
 const pct = (x, d = 1) => (x * 100).toFixed(d) + "%";
 const sPct = (x, d = 1) => { const t = Math.abs(x * 100).toFixed(d), z = +t === 0; return (z ? "" : x > 0 ? "+" : "−") + t + "%"; };
 const man = (n) => Math.abs(n) >= 1e8 ? (n / 1e8).toFixed(2).replace(/\.?0+$/, "") + "億"
   : Math.round(n / 1e4).toLocaleString("ja-JP") + "万";
 const numf = (n) => n.toLocaleString("ja-JP", { maximumFractionDigits: 2 });
 const WDAY = "日月火水木金土";
-const dlabelW = (d) => { const [y, mo, dd] = d.split("-").map(Number); return `${dlabel(d)}（${WDAY[new Date(y, mo - 1, dd).getDay()]}）`; };
-const dlabel = (d) => d.replace(/^(\d{4})-(\d{2})-(\d{2})$/, (_, y, m, dd) => `${y}/${+m}/${+dd}`);
+// 日付は「27/01/01 金」、年なしは「01/01 金」
+const wday = (d) => { const [y, mo, dd] = d.split("-").map(Number); return WDAY[new Date(y, mo - 1, dd).getDay()]; };
+const dlabel = (d) => d.replace(/^\d{2}(\d{2})-(\d{2})-(\d{2})$/, "$1/$2/$3");
+const dlabelW = (d) => `${dlabel(d)} ${wday(d)}`;
+const dshortW = (d) => `${dlabel(d).slice(3)} ${wday(d)}`;
 
 function el(tag, attrs = {}, text) {
   const e = document.createElement(tag);
@@ -962,7 +967,7 @@ function renderKpis(m, hs) {
   if (pi >= 0 && sumFor(H[pi]).value) {
     const prev = sumFor(H[pi]).value, d = cur.value - prev, r = d / prev, cls = d < -0.5 ? "neg" : "";
     row.append(el("span", { class: "lbl" }, "前日比"), el("b", { class: cls }, sYen(d)), el("b", { class: cls }, `（${sPct(r, 2)}）`), wxCell(r, DAY_TH),
-      el("span", { class: "muted" }, `${dlabelW(H[pi].date).slice(5)}比`));
+      el("span", { class: "muted" }, `${dshortW(H[pi].date)}比`));
   } else row.append(el("span", { class: "lbl" }, "前日比"), el("b", {}, "—"), el("span", { class: "muted" }, "記録が1日分のみ"));
   k.append(row);
   box.append(k);
@@ -992,7 +997,7 @@ function renderWeek7(m) {
     const pv = k > 0 ? days[k - 1].v : (() => { const j = idxAt(H, daysAgo(x.d, 1)); return j >= firstHeld ? sumFor(H[j]).value : NaN; })();
     const df = x.v - pv, r = pv ? df / pv : NaN, ok = Number.isFinite(df);
     // 幅を取らないよう、日付は年なし、前日比と率は1つのセルに2段で
-    let dc = el("span", {}, dlabelW(x.d).slice(5) + (x.rec ? "" : "＊"));
+    let dc = el("span", {}, dshortW(x.d) + (x.rec ? "" : "＊"));
     if (x.rec === false) dc.title = "記録なし（前の日の値）";
     let cc = "—";
     if (ok) {
@@ -1004,7 +1009,7 @@ function renderWeek7(m) {
   }).reverse();
   $("w7Table").replaceChildren(table(["日付", "資産額", "前日比", ""], rows, [1, 2]));
   if (days.some(x => !x.rec)) $("w7Table").append(el("p", { class: "muted" }, "＊ 記録のない日（前の日の値のまま）"));
-  $("w7Note").textContent = `${dlabelW(days[0].d).slice(5)}〜${dlabelW(today).slice(5)}`;
+  $("w7Note").textContent = `${dshortW(days[0].d)}〜${dshortW(today)}`;
 }
 
 /* 折れ線（汎用）：series = [{name, color, vals}]、クロスヘア付き */
@@ -1031,7 +1036,7 @@ function lineChart(box, dates, series, o) {
   let lastY = "";
   [...new Set(picks)].forEach((i, k, arr) => {
     const d = dates[i], y = d.slice(0, 4);
-    const lab = y !== lastY ? dlabelW(d) : dlabelW(d).slice(5); lastY = y;
+    const lab = y !== lastY ? dlabelW(d) : dshortW(d); lastY = y;
     const anchor = arr.length === 1 ? "middle" : k === 0 ? "start" : k === arr.length - 1 ? "end" : "middle";
     svg.append(sv("text", { x: X(d), y: Ht - 5, "text-anchor": anchor }, lab));
   });
@@ -1125,7 +1130,7 @@ function renderHistory(m) {
     extraTip: (i) => { const pl = S[i].value - S[i].cost; return [[sYen(pl), "含み損益", pl < 0]]; },
   });
   const last = S[S.length - 1];
-  legend($("lineLegend"), [["var(--s1)", `評価額 ${man(last.value)}円`], ["var(--s2)", `元本 ${man(last.cost)}円`]]);
+  legend($("lineLegend"), [["var(--s1)", `評価額 ${yen(last.value)}`], ["var(--s2)", `元本 ${yen(last.cost)}`]]);
 }
 
 /* 資産配分 */
@@ -1167,12 +1172,12 @@ function renderAlloc(hs) {
 
   const heads = ["資産クラス", "構成比", "評価額"].concat(hasT ? ["目標", "差", "調整額"] : []);
   const rows = items.map(it => {
-    const row = [swatchName(classColor(it.cls), it.cls), pct(it.share), man(it.value)];
+    const row = [swatchName(classColor(it.cls), it.cls), pct(it.share), yen(it.value)];
     if (hasT) {
       const tg = targets[it.cls];
       if (Number.isFinite(tg)) {
         const diff = it.share - tg / 100, reb = total * tg / 100 - it.value;
-        row.push(tg + "%", { text: sPct(diff), cls: diff < 0 ? "neg" : "" }, (reb >= 0 ? "買 " : "売 ") + man(Math.abs(reb)));
+        row.push(tg + "%", { text: sPct(diff), cls: diff < 0 ? "neg" : "" }, (reb >= 0 ? "買 " : "売 ") + yen(Math.abs(reb)));
       } else row.push("—", "", "");
     }
     return row;
@@ -1346,7 +1351,7 @@ const SPANS = {
     start: (d) => d, next: (s) => daysAgo(s, -1), name: (s) => dlabelW(s) },
   week: { label: "週", cur: "今週", count: 8, th: [0.5, 2], note: "月曜〜日曜",
     start: (d) => { const [y, mo, dd] = ymd(d), w = new Date(Date.UTC(y, mo - 1, dd)).getUTCDay(); return daysAgo(d, (w + 6) % 7); },
-    next: (s) => daysAgo(s, -7), name: (s, e) => `${dlabelW(s).slice(5)}〜${dlabelW(e).slice(5)}` },
+    next: (s) => daysAgo(s, -7), name: (s, e) => `${dshortW(s)}〜${dshortW(e)}` },
   month: { label: "月", cur: "今月", count: 12, th: [1, 4], note: "1日〜末日",
     start: (d) => { const [y, mo] = ymd(d); return iso(y, mo, 1); },
     next: (s) => { const [y, mo] = ymd(s); return iso(y, mo + 1, 1); }, name: (s) => { const [y, mo] = ymd(s); return `${y}年${mo}月`; } },
@@ -1376,12 +1381,19 @@ function spanRow(H, firstHeld, label, range, bi, ei, th) {
   let from = "";
   if (bi < 0 || bi < firstHeld) {   // 前の期間の終わりに記録がない＝この期間の途中で記録を始めた：記録を始めた日から数える
     if (firstHeld < 0 || firstHeld >= ei) return [label, range, "記録不足", "", "", yen(ev)];
-    bi = firstHeld; from = `（${dlabelW(H[bi].date).slice(5)}の記録開始から）`;
+    bi = firstHeld; from = `（${dshortW(H[bi].date)}の記録開始から）`;
   }
   const bv = sumFor(H[bi]).value, diff = ev - bv, rate = bv ? diff / bv : NaN;
   label = label + from;
   return [label, range, { text: sYen(diff), cls: diff < -0.5 ? "neg" : "" },
     { text: Number.isFinite(rate) ? sPct(rate, 2) : "—", cls: rate < 0 ? "neg" : "" }, wxCell(rate, th), yen(ev)];
+}
+// 増減と増減率を1つのセルに2段で（幅を詰める）
+function diffCell(r) {
+  if (typeof r[2] === "string") return r[2] || "—";
+  const box = el("span", { class: "two" });
+  box.append(el("b", { class: r[2].cls }, r[2].text), el("small", { class: r[3].cls || "" }, r[3].text ?? r[3]));
+  return box;
 }
 const idxAt = (H, d) => { for (let i = H.length - 1; i >= 0; i--) if (H[i].date <= d) return i; return -1; };   // その日以前で一番新しい記録
 function renderPeriods(m) {
@@ -1392,15 +1404,15 @@ function renderPeriods(m) {
   $("perDate").textContent = `${dlabelW(today)} 時点`;
   const rows = [];
   let pi = L - 1; while (pi >= 0 && !H[pi].filled) pi--;
-  const r0 = spanRow(H, firstHeld, "前日", pi >= 0 ? `${dlabelW(H[pi].date).slice(5)}→${dlabelW(today).slice(5)}` : "—", pi, L, DAY_TH);
-  if (r0) rows.push(r0.slice(0, 5));
+  const r0 = spanRow(H, firstHeld, "前日", pi >= 0 ? `${dshortW(H[pi].date)}→${dshortW(today)}` : "—", pi, L, DAY_TH);
+  if (r0) rows.push([r0[0], r0[1], diffCell(r0), r0[4]]);
   for (const sp of Object.values(SPANS)) {
     if (sp === SPANS.day) continue;   // 日は上の「前日」の行
     const s0 = sp.start(today);
-    const r = spanRow(H, firstHeld, sp.cur, `${dlabelW(s0).slice(5)}〜${dlabelW(today).slice(5)}`, idxAt(H, daysAgo(s0, 1)), L, sp.th);
-    if (r) rows.push(r.slice(0, 5));
+    const r = spanRow(H, firstHeld, sp.cur, `${dshortW(s0)}〜${dshortW(today)}`, idxAt(H, daysAgo(s0, 1)), L, sp.th);
+    if (r) rows.push([r[0], r[1], diffCell(r), r[4]]);
   }
-  $("perTable").replaceChildren(table(["期間", "範囲", "増減", "増減率", "天気"], rows, [2, 3]));
+  $("perTable").replaceChildren(table(["期間", "範囲", "増減", ""], rows, [2]));
   const ths = Object.values(SPANS).map(sp => [sp.label, sp.th]);
   for (const id of ["perLegend", "w7Legend", "weekLegend"]) $(id).replaceChildren(table(["期間", ...WX.map(w => `${w.icon} ${w.name}`)],
     ths.map(([lab, [t1, t2]]) => [lab, `+${t2}%以上`, `+${t1}%以上`, `±${t1}%未満`, `−${t1}%以下`, `−${t2}%以下`]), []));
@@ -1424,12 +1436,14 @@ function renderWeeks(m) {
     const up = x > 0 && +t !== 0 && UP_GREEN;   // プラスは符号がなくても緑
     return el("span", { class: neg ? "neg" : up ? "pos" : "" }, neg ? (signed ? `−${t}%` : `(−${t}%)`) : (signed && +t !== 0 ? `+${t}%` : `${t}%`));
   };
+  // 1段目に合計（太字）、2段目に S&P500、3段目にドル円
   const usCell = (bi, ei) => {
     const a = chg(spN, bi, ei), b = chg(fxN, bi, ei);
     if (!Number.isFinite(a) && !Number.isFinite(b)) return "—";
     const t = (Number.isFinite(a) ? a : 0) + (Number.isFinite(b) ? b : 0);
-    const box = el("span");
-    box.append(part(a), document.createTextNode("+"), part(b), document.createTextNode("="), part(t, true));
+    const box = el("span", { class: "two" }), tot = el("b"); tot.append(part(t, true));
+    const line = (lab, x) => { const e = el("small"); e.append(document.createTextNode(lab + " "), part(x, true)); return e; };
+    box.append(tot, line("S&P", a), line("ドル円", b));
     return box;
   };
   let s0 = sp.start(today);
@@ -1439,14 +1453,15 @@ function renderWeeks(m) {
     const r = spanRow(H, firstHeld, sp.name(s0, e0) + (end < e0 ? "（途中）" : ""), "", bi, ei, sp.th);
     if (!r) break;
     const ub = bi < 0 || bi < firstHeld ? firstHeld : bi;   // 記録を始めた期間は、資産額と同じく記録開始日から
-    rows.push(us ? [r[0], r[5] || "—", r[2] === "記録不足" ? "—" : usCell(ub, ei), r[2], r[3], r[4]] : [r[0], r[5] || "—", r[2], r[3], r[4]]);
+    const dc = diffCell(r);
+    rows.push(us ? [r[0], r[5] || "—", r[2] === "記録不足" ? "—" : usCell(ub, ei), dc, r[4]] : [r[0], r[5] || "—", dc, r[4]]);
     if (r[2] === "記録不足") break;
     s0 = sp.start(daysAgo(s0, 1));
   }
   card.hidden = !rows.length;
-  const vh = sp === SPANS.day ? "その日の資産額" : "期末の資産額";
-  const heads = us ? [sp.label, vh, "S&P500＋ドル円", "増減", "増減率", "天気"] : [sp.label, vh, "増減", "増減率", "天気"];
-  $("weekTable").replaceChildren(rows.length ? table(heads, rows, us ? [1, 2, 3, 4] : [1, 2, 3]) : "");
+  const vh = sp === SPANS.day ? "資産額" : "期末資産額";
+  const heads = us ? [sp.label, vh, "S&P＋ドル円", "増減", ""] : [sp.label, vh, "増減", ""];
+  $("weekTable").replaceChildren(rows.length ? table(heads, rows, us ? [1, 2, 3] : [1, 2]) : "");
   $("spanNote").textContent = sp.note + (us ? `／S&P500＝前営業日の終値、ドル円＝10時ごろの値で、${sp === SPANS.day ? "前日比" : "前の期間の終わりからの変化"}` : "");
 }
 
