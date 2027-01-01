@@ -225,6 +225,39 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
 
     <div class="kpis" id="kpis"></div>
 
+    <section class="card">
+      <h2>資産配分</h2>
+      <div class="alloc">
+        <div class="chart" id="donut"></div>
+        <div id="allocTable"></div>
+      </div>
+      <details id="targetBox">
+        <summary>目標比率を設定（リバランス額を表示）</summary>
+        <div class="targets" id="targets"></div>
+        <p class="muted" id="targetSum"></p>
+      </details>
+    </section>
+
+    <section class="card" id="g-who">
+      <h2>名義別</h2>
+      <div class="scroll" id="t-who"></div>
+    </section>
+
+    <section class="card" id="g-inst">
+      <h2>金融機関別</h2>
+      <div class="scroll" id="t-inst"></div>
+    </section>
+
+    <section class="card" id="g-kubun">
+      <h2>口座区分別<small>NISAの枠など</small></h2>
+      <div class="chips" id="kMode" role="group" aria-label="グラフの値" style="margin-bottom:8px">
+        <button class="chip" aria-pressed="true" data-v="value">評価額</button><button class="chip" aria-pressed="false" data-v="cost">元本</button><button class="chip" aria-pressed="false" data-v="pl">含み損益</button>
+      </div>
+      <div class="chart" id="kline"></div>
+      <div class="legend" id="klineLegend"></div>
+      <div class="scroll" id="t-kubun"></div>
+    </section>
+
     <section class="card" id="w7Card" hidden>
       <h2>直近1週間の推移<small id="w7Note"></small></h2>
       <div class="chart" id="w7Line"></div>
@@ -277,39 +310,6 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
     </section>
 
     <section class="card">
-      <h2>資産配分</h2>
-      <div class="alloc">
-        <div class="chart" id="donut"></div>
-        <div id="allocTable"></div>
-      </div>
-      <details id="targetBox">
-        <summary>目標比率を設定（リバランス額を表示）</summary>
-        <div class="targets" id="targets"></div>
-        <p class="muted" id="targetSum"></p>
-      </details>
-    </section>
-
-    <section class="card" id="g-who">
-      <h2>名義別</h2>
-      <div class="scroll" id="t-who"></div>
-    </section>
-
-    <section class="card" id="g-inst">
-      <h2>金融機関別</h2>
-      <div class="scroll" id="t-inst"></div>
-    </section>
-
-    <section class="card" id="g-kubun">
-      <h2>口座区分別<small>NISAの枠など</small></h2>
-      <div class="chips" id="kMode" role="group" aria-label="グラフの値" style="margin-bottom:8px">
-        <button class="chip" aria-pressed="true" data-v="value">評価額</button><button class="chip" aria-pressed="false" data-v="cost">元本</button><button class="chip" aria-pressed="false" data-v="pl">含み損益</button>
-      </div>
-      <div class="chart" id="kline"></div>
-      <div class="legend" id="klineLegend"></div>
-      <div class="scroll" id="t-kubun"></div>
-    </section>
-
-    <section class="card">
       <h2>銘柄別の損益<small>取得額との差（含み損益）</small></h2>
       <div id="plBars"></div>
     </section>
@@ -336,7 +336,7 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
 
   <footer>
     データはこの端末の中だけで処理され、どこにも送信されません。<br>
-    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2027-01-01c<br>
+    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2027-01-02a<br>
     <button id="pwSet">パスコードを設定</button>
     <button id="pwRemove" hidden>パスコードを解除</button>
     <button id="lockNow" hidden>今すぐロック</button>
@@ -1547,13 +1547,30 @@ function renderUS(m) {
   const k = $("usKpis"); k.replaceChildren();
   if (!days.length) { $("usNote").textContent = "前日と比べられる値がまだありません。"; $("usTable").replaceChildren(); return; }
   const d0 = days[0];
-  k.append(kpi(`目安 ${dlabelW(m.dates[d0.i])}`, sPct(d0.est, 2), `S&P500 ${sPct(d0.a || 0, 2)} ＋ ドル円 ${sPct(d0.b || 0, 2)}`, dir(d0.est * 1e4)));
+  k.append(kpi(`目安 ${dshortW(m.dates[d0.i])}`, sPct(d0.est, 2), `S&P500 ${sPct(d0.a || 0, 2)} ＋ ドル円 ${sPct(d0.b || 0, 2)}`, dir(d0.est * 1e4)));
   funds.slice(0, 1).forEach(f => k.append(kpi(f, Number.isFinite(d0.fs[0]) ? sPct(d0.fs[0], 2) : "—",
     Number.isFinite(d0.fs[0]) ? `目安との差 ${sPct(d0.fs[0] - d0.est, 2)}` : "この日の基準価額なし", dir((d0.fs[0] || 0) * 1e4))));
   $("usNote").textContent = "同じ日付の行どうしの前日比です（土日・祝日など値が動かなかった日は省略）。"
     + (funds.length ? "" : "名前に「S&P500」「米国」「全米」を含む投資信託があると、横に並べて表示します。");
-  const rows = days.map(d => [dlabelW(m.dates[d.i]), cell(d.a), cell(d.b), { text: sPct(d.est, 2), cls: (d.est < 0 ? "neg " : "") + "b" }, ...d.fs.map(cell)]);
-  $("usTable").replaceChildren(table(["日付", "S&P500", "ドル円", "目安", ...funds], rows, [1, 2, 3, 4, 5, 6, 7].slice(0, 3 + funds.length)));
+  // 横に広がらないよう、目安は3段（目安／S&P／ドル円）、ファンドは①②…の番号で縦に並べて、名前は表の下に
+  const NUM = "①②③④";
+  const pc = (x) => el("span", { class: Number.isFinite(x) && x < 0 && sPct(x, 2) !== "0.00%" ? "neg" : "" }, Number.isFinite(x) ? sPct(x, 2) : "—");
+  const stack = (first, lines) => {
+    const box = el("span", { class: "two" }), b = el("b"); b.append(first); box.append(b);
+    for (const [lab, x] of lines) { const e = el("small"); e.append(document.createTextNode(lab + " "), pc(x)); box.append(e); }
+    return box;
+  };
+  const rows = days.map(d => {
+    const r = [dshortW(m.dates[d.i]), stack(pc(d.est), [["S&P", d.a], ["ドル円", d.b]])];
+    if (funds.length) {
+      const box = el("span", { class: "two" });
+      d.fs.forEach((x, j) => { const e = el(j === 0 ? "b" : "small"); e.append(document.createTextNode(NUM[j] + " "), pc(x)); box.append(e); });
+      r.push(box);
+    }
+    return r;
+  });
+  $("usTable").replaceChildren(table(funds.length ? ["日付", "目安", "ファンド"] : ["日付", "目安"], rows, funds.length ? [1, 2] : [1]));
+  if (funds.length) $("usTable").append(el("p", { class: "muted" }, funds.map((f, j) => `${NUM[j]} ${f}`).join("　")));
 }
 
 function renderHistTable(m) {
