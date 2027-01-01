@@ -344,7 +344,7 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
 
   <footer>
     データはこの端末の中だけで処理され、どこにも送信されません。<br>
-    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2027-01-02b<br>
+    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2027-01-02c<br>
     <button id="pwSet">パスコードを設定</button>
     <button id="pwRemove" hidden>パスコードを解除</button>
     <button id="lockNow" hidden>今すぐロック</button>
@@ -1021,6 +1021,15 @@ function renderWeek7(m) {
   $("w7Note").textContent = `${dshortW(days[0].d)}〜${dshortW(today)}`;
 }
 
+/* グラフの吹き出し：グラフの外（欄外）をタップしたら消す。吹き出し自体をタップしても消える。Esc でも消える
+   TIPS：グラフの箱 → { keep(要素)＝そのままにするタップ先か, hide } */
+const TIPS = new Map();
+function hideTips(target) { for (const [box, t] of TIPS) if (!box.isConnected || !target || !t.keep(target)) t.hide(); }
+if (document.addEventListener) {
+  document.addEventListener("pointerdown", (ev) => hideTips(ev.target), true);   // 先に消してから、グラフ側で出し直す
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") hideTips(null); });
+}
+
 /* 折れ線（汎用）：series = [{name, color, vals}]、クロスヘア付き */
 function lineChart(box, dates, series, o) {
   box.replaceChildren();
@@ -1098,7 +1107,9 @@ function lineChart(box, dates, series, o) {
     dates.forEach((d, i) => { const dd = Math.abs(X(d) - px); if (dd < bd) { bd = dd; best = i; } });
     return best;
   };
-  hit.addEventListener("pointermove", (ev) => show(nearest(ev)));
+  TIPS.set(box, { keep: (t) => t === hit, hide });
+  tip.addEventListener("pointerdown", (ev) => { ev.stopPropagation(); hide(); });
+  hit.addEventListener("pointermove", (ev) => { if (ev.pointerType === "mouse" || tip.style.display === "block") show(nearest(ev)); });
   hit.addEventListener("pointerdown", (ev) => show(nearest(ev)));
   hit.addEventListener("pointerleave", (ev) => { if (ev.pointerType === "mouse") hide(); });
   hit.addEventListener("focus", () => show(fi));
@@ -1158,6 +1169,7 @@ function renderAlloc(hs) {
   const S = 220, R = 100, r0 = 66, c = S / 2;
   const svg = sv("svg", { viewBox: `0 0 ${S} ${S}`, role: "img", "aria-label": "資産クラス別の構成比" });
   const tip = el("div", { class: "tip" });
+  TIPS.set(box, { keep: () => false, hide: () => { tip.style.display = "none"; } });   // 扇をタップすると出し直す
   let a0 = -Math.PI / 2;
   for (const it of items) {
     const a1 = a0 + it.share * Math.PI * 2;
@@ -1172,7 +1184,7 @@ function renderAlloc(hs) {
       tip.style.left = x + "px"; tip.style.top = Math.max(0, (ev && ev.clientY != null ? ev.clientY - b.top : b.height / 2) - 10) + "px";
     };
     p.addEventListener("pointerenter", show); p.addEventListener("pointerdown", show); p.addEventListener("focus", show);
-    p.addEventListener("pointerleave", () => tip.style.display = "none"); p.addEventListener("blur", () => tip.style.display = "none");
+    p.addEventListener("pointerleave", (ev) => { if (ev.pointerType === "mouse") tip.style.display = "none"; }); p.addEventListener("blur", () => tip.style.display = "none");
     svg.append(p); a0 = a1;
   }
   svg.append(sv("text", { x: c, y: c - 6, "text-anchor": "middle", style: "font-size:12px" }, "合計"));
