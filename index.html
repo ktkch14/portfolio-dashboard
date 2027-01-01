@@ -208,6 +208,12 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
 
     <div class="kpis" id="kpis"></div>
 
+    <section class="card" id="w7Card" hidden>
+      <h2>直近1週間の推移<small id="w7Note"></small></h2>
+      <div class="chart" id="w7Line"></div>
+      <div class="scroll" id="w7Table" style="margin-top:8px"></div>
+    </section>
+
     <section class="card" id="perCard" hidden>
       <h2>期間別の増減<small id="perDate"></small></h2>
       <div class="scroll" id="perTable"></div>
@@ -305,7 +311,7 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
 
   <footer>
     データはこの端末の中だけで処理され、どこにも送信されません。<br>
-    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2026-12-31d<br>
+    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2027-01-01a<br>
     <button id="pwSet">パスコードを設定</button>
     <button id="pwRemove" hidden>パスコードを解除</button>
     <button id="lockNow" hidden>今すぐロック</button>
@@ -885,6 +891,7 @@ function render() {
   for (const d of DIMS) chips($("f-" + d.id), d, m.lists[d.id]);
 
   renderKpis(m, hs);
+  renderWeek7(m);
   renderHistory(m);
   renderAlloc(hs);
   DIMS.forEach((d, i) => renderGroup(m, d, i));
@@ -934,6 +941,37 @@ function renderKpis(m, hs) {
   } else row.append(el("span", { class: "lbl" }, "前日比"), el("b", {}, "—"), el("span", { class: "muted" }, "記録が1日分のみ"));
   k.append(row);
   box.append(k);
+}
+
+/* 直近1週間の推移：最新の記録日を含む7日分（記録のない日は前の日の値のまま）。日ごとの資産額・前日比・天気 */
+function renderWeek7(m) {
+  const H = m.history, card = $("w7Card"), L = H.length - 1;
+  const firstHeld = H.findIndex(h => sumFor(h).value > 0);
+  if (L < 0 || firstHeld < 0) { card.hidden = true; return; }
+  const today = H[L].date, days = [];
+  for (let k = 6; k >= 0; k--) {
+    const d = daysAgo(today, k), i = idxAt(H, d);
+    if (i >= firstHeld) days.push({ d, v: sumFor(H[i]).value, rec: H[i].date === d && H[i].filled });
+  }
+  if (!days.length) { card.hidden = true; return; }
+  card.hidden = false;
+  const vals = days.map(x => x.v), lo = Math.min(...vals), hi = Math.max(...vals);
+  const fine = hi - lo < 4e4;   // 幅が小さいときは 0.1万 まで出す
+  const fmt = (v) => (v / 1e4).toLocaleString("ja-JP", { maximumFractionDigits: fine ? 1 : 0 }) + "万";
+  lineChart($("w7Line"), days.map(x => x.d), [{ name: "総資産額", color: "var(--s1)", vals }], {
+    label: "直近1週間の総資産額", fmtAxis: fmt, fmtTip: (s, i) => yen(s.vals[i]), height: 180, left: 56,
+    extraTip: (i) => i > 0 ? [[sYen(vals[i] - vals[i - 1]), "前日比", vals[i] < vals[i - 1] - 0.5]] : [],
+  });
+  // 一覧は新しい順。前日比は1つ前の日（1週間より前なら、その日以前の記録）と比べる
+  const rows = days.map((x, k) => {
+    const pv = k > 0 ? days[k - 1].v : (() => { const j = idxAt(H, daysAgo(x.d, 1)); return j >= firstHeld ? sumFor(H[j]).value : NaN; })();
+    const df = x.v - pv, r = pv ? df / pv : NaN, ok = Number.isFinite(df);
+    return [dlabelW(x.d) + (x.rec ? "" : "（記録なし）"), yen(x.v),
+      ok ? { text: sYen(df), cls: df < -0.5 ? "neg" : "" } : "—",
+      ok && Number.isFinite(r) ? { text: sPct(r, 2), cls: r < 0 ? "neg" : "" } : "—", ok ? wxCell(r, DAY_TH) : "—"];
+  }).reverse();
+  $("w7Table").replaceChildren(table(["日付", "資産額", "前日比", "率", "天気"], rows, [1, 2, 3]));
+  $("w7Note").textContent = `${dlabelW(days[0].d).slice(5)}〜${dlabelW(today).slice(5)}`;
 }
 
 /* 折れ線（汎用）：series = [{name, color, vals}]、クロスヘア付き */
