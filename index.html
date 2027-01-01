@@ -303,6 +303,14 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
       <div class="scroll" id="usTable"></div>
     </section>
 
+    <section class="card" id="ddCard" hidden>
+      <h2>S&amp;P500 ドローダウン<small>その年の最高値からの下落率</small></h2>
+      <div class="chart" id="ddLine"></div>
+      <div class="legend" id="ddLegend"></div>
+      <div class="scroll" id="ddTable" style="margin-top:6px"></div>
+      <p class="muted">その年の1月1日からその日までの最高値を 0% として、何%下がっているか。年ごとに1月→12月で重ねています（前営業日の終値）。</p>
+    </section>
+
     <section class="card">
       <h2>評価額の推移<small>元本＝投資の取得額＋預金</small></h2>
       <div class="chart" id="line"></div>
@@ -336,7 +344,7 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
 
   <footer>
     データはこの端末の中だけで処理され、どこにも送信されません。<br>
-    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2027-01-02a<br>
+    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2027-01-02b<br>
     <button id="pwSet">パスコードを設定</button>
     <button id="pwRemove" hidden>パスコードを解除</button>
     <button id="lockNow" hidden>今すぐロック</button>
@@ -932,6 +940,7 @@ function render() {
   renderWeeks(m);
   renderDays(m);
   renderUS(m);
+  renderDD(m);
   markUp();
   renderHistTable(m);
 }
@@ -1036,7 +1045,7 @@ function lineChart(box, dates, series, o) {
   let lastY = "";
   [...new Set(picks)].forEach((i, k, arr) => {
     const d = dates[i], y = d.slice(0, 4);
-    const lab = y !== lastY ? dlabelW(d) : dshortW(d); lastY = y;
+    const lab = o.xLabel ? o.xLabel(d) : y !== lastY ? dlabelW(d) : dshortW(d); lastY = y;
     const anchor = arr.length === 1 ? "middle" : k === 0 ? "start" : k === arr.length - 1 ? "end" : "middle";
     svg.append(sv("text", { x: X(d), y: Ht - 5, "text-anchor": anchor }, lab));
   });
@@ -1047,7 +1056,7 @@ function lineChart(box, dates, series, o) {
       d += (pen ? "L" : "M") + X(dates[i]).toFixed(1) + " " + Y(v).toFixed(1); pen = true;
     });
     if (d) svg.append(sv("path", { d, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
-    const li = s.vals.length - 1;
+    let li = s.vals.length - 1; while (li > 0 && !Number.isFinite(s.vals[li])) li--;   // 最後に値がある点に丸を付ける
     if (dates.length <= 40) s.vals.forEach((v, i) => Number.isFinite(v) && svg.append(sv("circle", { cx: X(dates[i]), cy: Y(v), r: 3.5, fill: s.color, stroke: "var(--surface-1)", "stroke-width": 2 })));
     else if (Number.isFinite(s.vals[li])) svg.append(sv("circle", { cx: X(dates[li]), cy: Y(s.vals[li]), r: 4, fill: s.color, stroke: "var(--surface-1)", "stroke-width": 2 }));
   }
@@ -1068,7 +1077,7 @@ function lineChart(box, dates, series, o) {
       dots[k].setAttribute("visibility", Number.isFinite(v) ? "visible" : "hidden");
       if (Number.isFinite(v)) { dots[k].setAttribute("cx", x); dots[k].setAttribute("cy", Y(v)); }
     });
-    tip.replaceChildren(el("div", { class: "t" }, dlabelW(dates[i])));
+    tip.replaceChildren(el("div", { class: "t" }, o.xLabel ? o.xLabel(dates[i]) : dlabelW(dates[i])));
     series.forEach((s, k) => {
       if (!Number.isFinite(s.vals[i])) return;
       const r = el("div", { class: "r" }), key = el("span", { class: "key" }); key.style.background = s.color;
@@ -1571,6 +1580,42 @@ function renderUS(m) {
   });
   $("usTable").replaceChildren(table(funds.length ? ["日付", "目安", "ファンド"] : ["日付", "目安"], rows, funds.length ? [1, 2] : [1]));
   if (funds.length) $("usTable").append(el("p", { class: "muted" }, funds.map((f, j) => `${NUM[j]} ${f}`).join("　")));
+}
+
+/* S&P500 ドローダウン：年ごとに「その年の最高値（その日まで）からの下落率」を1月1日〜12月31日の横軸に重ねる（今年・前年・前々年） */
+function renderDD(m) {
+  const card = $("ddCard");
+  const sp = (m.indicators || []).find(n => /S&P\s*500/i.test(n));
+  const v = sp && m.P && m.P.series.get(sp);
+  if (!v) { card.hidden = true; return; }
+  const byYear = new Map();   // 年 → Map(月日 → 下落率)
+  let y0 = "", peak = NaN;
+  m.dates.forEach((d, i) => {
+    const x = v[i]; if (!Number.isFinite(x)) return;
+    const y = d.slice(0, 4);
+    if (y !== y0) { y0 = y; peak = x; byYear.set(y, new Map()); }
+    peak = Math.max(peak, x);
+    byYear.get(y).set(d.slice(5), x / peak - 1);
+  });
+  const years = [...byYear.keys()].sort().slice(-3).reverse();   // 今年・前年・前々年
+  if (!years.length) { card.hidden = true; return; }
+  card.hidden = false;
+  const axis = []; for (let t = Date.UTC(2000, 0, 1); t < Date.UTC(2001, 0, 1); t += 864e5) axis.push(new Date(t).toISOString().slice(0, 10));   // うるう年の1年分
+  const colors = ["var(--s1)", "var(--s2)", "var(--s7)"];
+  const series = years.map((y, k) => ({ name: `${y}年`, color: colors[k], vals: axis.map(d => { const r = byYear.get(y).get(d.slice(5)); return r === undefined ? NaN : r; }) }));
+  lineChart($("ddLine"), axis, series, {
+    label: "S&P500 ドローダウン（年ごと）", fmtAxis: (x) => (x * 100).toFixed(0) + "%", baseline: 0, height: 190, left: 40,
+    xLabel: (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`,
+    fmtTip: (s, i) => sPct(s.vals[i], 1),
+  });
+  legend($("ddLegend"), series.map(s => [s.color, s.name]));
+  // 年ごとの最新（年末）の値と、その年の最大の下落
+  const rows = years.map(y => {
+    const e = [...byYear.get(y)], last = e[e.length - 1], worst = e.reduce((a, b) => b[1] < a[1] ? b : a);
+    const f = (r) => ({ text: sPct(r, 1), cls: r < 0 && sPct(r, 1) !== "0.0%" ? "neg" : "" });
+    return [`${y}年`, f(last[1]), f(worst[1]), dshortW(`${y}-${worst[0]}`)];
+  });
+  $("ddTable").replaceChildren(table(["年", "最新・年末", "最大の下落", "その日"], rows, [1, 2]));
 }
 
 function renderHistTable(m) {
