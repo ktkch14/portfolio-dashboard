@@ -119,6 +119,13 @@ details.day > .scroll, details.day > p { padding: 0 0 10px; }
 .wx-legend { margin-top: 8px; font-size: 13px; }
 .wx-legend summary { cursor: pointer; color: var(--text-secondary); }
 td.b { font-weight: 700; }
+/* 右下に浮かぶボタン：⤒ 一番上へ／▲ 前のセクション／▼ 次のセクション */
+.fnav { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 8px; z-index: 50; }
+.fnav[hidden] { display: none; }
+.fnav button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-1); color: var(--text-primary);
+  font-size: 18px; line-height: 1; box-shadow: 0 2px 10px rgba(0,0,0,.18); cursor: pointer; opacity: .92; padding: 0; }
+.fnav button:disabled { opacity: .35; }
 .two { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
 .two b { font-weight: 600; } .two small { font-size: 11px; }
 /* スマホ：全体を少し詰める */
@@ -352,7 +359,7 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
 
   <footer>
     データはこの端末の中だけで処理され、どこにも送信されません。<br>
-    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2027-01-02e<br>
+    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2027-01-02g<br>
     <button id="pwSet">パスコードを設定</button>
     <button id="pwRemove" hidden>パスコードを解除</button>
     <button id="lockNow" hidden>今すぐロック</button>
@@ -360,6 +367,11 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
     <button id="sample2">サンプルを表示（保存しない）</button>
   </footer>
 </main>
+<div class="fnav" id="fnav" hidden>
+  <button id="toTop" aria-label="一番上へ" title="一番上へ">⤒</button>
+  <button id="toPrev" aria-label="前のセクションへ" title="前のセクションへ">▲</button>
+  <button id="toNext" aria-label="次のセクションへ" title="次のセクションへ">▼</button>
+</div>
 
 <script>
 "use strict";
@@ -952,6 +964,7 @@ function render() {
   renderBuy(m);
   markUp();
   renderHistTable(m);
+  fnavUpd();
 }
 
 // プラスを緑にする（false にすると元の黒字に戻る）。「+」で始まる数字（+¥… / +1.23%）の要素に .pos を付ける
@@ -1990,6 +2003,27 @@ const showSample = () => {
   close.addEventListener("click", () => location.reload());
   st.append(el("span", {}, "サンプルを表示中です（保存はしていません）。　"), close);
 };
+// 浮かぶボタン：セクション＝ダッシュボードの表示中のカード
+const navCards = () => [...$("dash").querySelectorAll("section.card")].filter(c => !c.hidden && c.offsetParent !== null);
+const OFF = 8;   // カードの上端を画面の上から少し下に合わせる
+function jump(dir) {
+  const cs = navCards(), tops = cs.map(c => c.getBoundingClientRect().top);
+  const i = dir > 0 ? tops.findIndex(t => t > OFF + 4) : tops.map((t, k) => [t, k]).filter(([t]) => t < OFF - 4).map(([, k]) => k).pop();
+  const c = cs[i ?? -1];
+  if (c) scrollTo({ top: scrollY + c.getBoundingClientRect().top - OFF, behavior: "smooth" });
+  else if (dir < 0) scrollTo({ top: 0, behavior: "smooth" });
+}
+$("toTop").addEventListener("click", () => scrollTo({ top: 0, behavior: "smooth" }));
+$("toPrev").addEventListener("click", () => jump(-1));
+$("toNext").addEventListener("click", () => jump(1));
+function fnavUpd() {   // 関数宣言にして、render() から先に呼ばれても動くようにする
+  $("fnav").hidden = $("dash").hidden;
+  const de = document.documentElement; if (!de) return;
+  $("toTop").disabled = $("toPrev").disabled = scrollY < 20;
+  $("toNext").disabled = innerHeight + scrollY >= de.scrollHeight - 4;
+}
+addEventListener("scroll", fnavUpd, { passive: true });
+addEventListener("resize", fnavUpd);
 $("sample").addEventListener("click", showSample);
 $("sample2").addEventListener("click", () => { showSample(); scrollTo(0, 0); });
 const clearAll = async () => {
