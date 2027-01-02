@@ -315,14 +315,16 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
 
     <section class="card" id="ddCard" hidden>
       <h2>S&amp;P500 ドローダウン<small>その年の最高値からの下落率</small></h2>
+      <div class="chips" id="ddYears" role="group" aria-label="表示する年" style="margin-bottom:6px"></div>
       <div class="chart" id="ddLine"></div>
       <div class="legend" id="ddLegend"></div>
       <div class="scroll" id="ddTable" style="margin-top:6px"></div>
-      <p class="muted">その年の1月1日からその日までの最高値を 0% として、何%下がっているか。今年（途中）と過去3年を1月→12月で重ねています（前営業日の終値）。</p>
+      <p class="muted">その年の1月1日からその日までの最高値を 0% として、何%下がっているか。上のボタンで年を選んで、1月→12月で重ねます（初期は今年＋過去3年。前営業日の終値）。</p>
     </section>
 
     <section class="card" id="buyCard" hidden>
       <h2>S&amp;P500 いつ買うと良かったか<small>円換算（S&amp;P500×ドル円）</small></h2>
+      <div class="chips" id="buyYears" role="group" aria-label="表示する年" style="margin-bottom:6px"></div>
       <div class="chart" id="buyLine"></div>
       <div class="legend" id="buyLegend"></div>
       <div class="scroll" id="buyTable" style="margin-top:6px"></div>
@@ -364,7 +366,7 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
 
   <footer>
     データはこの端末の中だけで処理され、どこにも送信されません。<br>
-    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2027-01-02h<br>
+    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2027-01-02i<br>
     <button id="pwSet">パスコードを設定</button>
     <button id="pwRemove" hidden>パスコードを解除</button>
     <button id="lockNow" hidden>今すぐロック</button>
@@ -1621,6 +1623,22 @@ function renderUS(m) {
   if (funds.length) $("usTable").append(el("p", { class: "muted" }, funds.map((f, j) => `${NUM[j]} ${f}`).join("　")));
 }
 
+/* 年の選択（ドローダウン・買い時で別々）。初期は今年＋過去3年。押すたびに表示／非表示 */
+const YEAR_SEL = { dd: null, buy: null };
+const YEAR_COLORS = ["var(--s1)", "var(--s2)", "var(--s7)", "var(--s4)", "var(--s5)", "var(--s3)", "var(--s6)", "var(--s8)"];
+function pickYears(key, boxId, all, redraw) {   // all：新しい順の年。戻り値：表示する年（新しい順）と色
+  if (!YEAR_SEL[key] || ![...YEAR_SEL[key]].some(y => all.includes(y))) YEAR_SEL[key] = new Set(all.slice(0, 4));
+  const sel = YEAR_SEL[key], box = $(boxId); box.replaceChildren();
+  const color = (y) => YEAR_COLORS[all.indexOf(y) % YEAR_COLORS.length];   // 色は年ごとに固定（新しい年から順）
+  for (const y of all) {
+    const b = el("button", { class: "chip", "aria-pressed": String(sel.has(y)) }, y);
+    if (sel.has(y)) b.style.boxShadow = `inset 0 -3px 0 ${color(y)}`;
+    b.addEventListener("click", () => { if (sel.has(y)) { if (sel.size > 1) sel.delete(y); } else sel.add(y); redraw(); });
+    box.append(b);
+  }
+  return { years: all.filter(y => sel.has(y)), color };
+}
+
 /* S&P500 ドローダウン：年ごとに「その年の最高値（その日まで）からの下落率」を1月1日〜12月31日の横軸に重ねる（今年・前年・前々年） */
 function renderDD(m) {
   const card = $("ddCard");
@@ -1636,12 +1654,12 @@ function renderDD(m) {
     peak = Math.max(peak, x);
     byYear.get(y).set(d.slice(5), x / peak - 1);
   });
-  const years = [...byYear.keys()].sort().slice(-4).reverse();   // 今年（途中）＋過去3年
-  if (!years.length) { card.hidden = true; return; }
+  const allY = [...byYear.keys()].sort().reverse();
+  if (!allY.length) { card.hidden = true; return; }
   card.hidden = false;
+  const { years, color } = pickYears("dd", "ddYears", allY, () => renderDD(m));   // 初期は今年（途中）＋過去3年
   const axis = []; for (let t = Date.UTC(2000, 0, 1); t < Date.UTC(2001, 0, 1); t += 864e5) axis.push(new Date(t).toISOString().slice(0, 10));   // うるう年の1年分
-  const colors = ["var(--s1)", "var(--s2)", "var(--s7)", "var(--s4)"];
-  const series = years.map((y, k) => ({ name: `${y}年`, color: colors[k], vals: axis.map(d => { const r = byYear.get(y).get(d.slice(5)); return r === undefined ? NaN : r; }) }));
+  const series = years.map((y) => ({ name: `${y}年`, color: color(y), vals: axis.map(d => { const r = byYear.get(y).get(d.slice(5)); return r === undefined ? NaN : r; }) }));
   lineChart($("ddLine"), axis, series, {
     label: "S&P500 ドローダウン（年ごと）", fmtAxis: (x) => (x * 100).toFixed(0) + "%", baseline: 0, height: 190, left: 40,
     xLabel: (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`,
@@ -1670,16 +1688,16 @@ function renderBuy(m) {
     const y = d.slice(0, 4); if (!byYear.has(y)) byYear.set(y, []);
     byYear.get(y).push([d.slice(5), a[i] * b[i]]);
   });
-  const years = [...byYear.keys()].sort().slice(-4).reverse();   // 今年（途中）＋過去3年
-  if (!years.length) { card.hidden = true; return; }
+  const allY = [...byYear.keys()].sort().reverse();
+  if (!allY.length) { card.hidden = true; return; }
   card.hidden = false;
+  const { years, color } = pickYears("buy", "buyYears", allY, () => renderBuy(m));   // 初期は今年（途中）＋過去3年
   const info = new Map(years.map(y => {
     const e = byYear.get(y), lo = e.reduce((p, q) => q[1] < p[1] ? q : p), hi = e.reduce((p, q) => q[1] > p[1] ? q : p);
     return [y, { e, lo, hi, map: new Map(e.map(([md, v]) => [md, v / lo[1] - 1])) }];
   }));
   const axis = []; for (let t = Date.UTC(2000, 0, 1); t < Date.UTC(2001, 0, 1); t += 864e5) axis.push(new Date(t).toISOString().slice(0, 10));
-  const colors = ["var(--s1)", "var(--s2)", "var(--s7)", "var(--s4)"];
-  const series = years.map((y, k) => ({ name: `${y}年`, color: colors[k], vals: axis.map(d => info.get(y).map.get(d.slice(5)) ?? NaN) }));
+  const series = years.map((y) => ({ name: `${y}年`, color: color(y), vals: axis.map(d => info.get(y).map.get(d.slice(5)) ?? NaN) }));
   lineChart($("buyLine"), axis, series, {
     label: "S&P500（円換算）その年の最安値からの高さ", fmtAxis: (x) => (x * 100).toFixed(0) + "%", baseline: 0, height: 190, left: 40,
     xLabel: (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`, fmtTip: (s, i) => sPct(s.vals[i], 1),
@@ -1688,7 +1706,7 @@ function renderBuy(m) {
   const last = years[0] === m.dates[m.dates.length - 1].slice(0, 4);
   const rows = years.map((y, k) => {
     const { e, lo, hi } = info.get(y), end = e[e.length - 1];
-    return [`${y}年${k === 0 && last ? "（途中）" : ""}`, dshortW(`${y}-${lo[0]}`), dshortW(`${y}-${hi[0]}`), sPct(hi[1] / lo[1] - 1, 1), sPct(end[1] / lo[1] - 1, 1)];
+    return [`${y}年${y === allY[0] && last ? "（途中）" : ""}`, dshortW(`${y}-${lo[0]}`), dshortW(`${y}-${hi[0]}`), sPct(hi[1] / lo[1] - 1, 1), sPct(end[1] / lo[1] - 1, 1)];
   });
   $("buyTable").replaceChildren(table(["年", "一番安い日", "一番高い日", "高い日の差", "年末の差"], rows, [3, 4]));
   // 今（最新日）の円換算の値を、それぞれの年の値幅と比べる（位置：0%＝その年の最安値、100%＝最高値）
