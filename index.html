@@ -119,6 +119,9 @@ details.day > .scroll, details.day > p { padding: 0 0 10px; }
 .wx-legend { margin-top: 8px; font-size: 13px; }
 .wx-legend summary { cursor: pointer; color: var(--text-secondary); }
 td.b { font-weight: 700; }
+.sub-h { font-size: 13px; margin: 12px 0 4px; }
+.posbar { display: inline-block; width: 64px; height: 8px; border-radius: 4px; background: var(--line); vertical-align: middle; overflow: hidden; }
+.posbar > span { display: block; height: 100%; background: var(--s1); }
 /* 右下に浮かぶボタン：⤒ 一番上へ／▲ 前のセクション／▼ 次のセクション */
 .fnav { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom));
   display: flex; flex-direction: column; gap: 8px; z-index: 50; }
@@ -323,6 +326,8 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
       <div class="chart" id="buyLine"></div>
       <div class="legend" id="buyLegend"></div>
       <div class="scroll" id="buyTable" style="margin-top:6px"></div>
+      <h3 class="sub-h" id="buyNowH"></h3>
+      <div class="scroll" id="buyNow"></div>
       <p class="muted">その年で一番安かった日を 0% として、その日の値段が何%高かったか（低いほど買い時）。円で買うS&amp;P500のファンドの値動きの目安（前営業日の終値×10時ごろのドル円）。</p>
     </section>
 
@@ -359,7 +364,7 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
 
   <footer>
     データはこの端末の中だけで処理され、どこにも送信されません。<br>
-    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2027-01-02g<br>
+    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2027-01-02h<br>
     <button id="pwSet">パスコードを設定</button>
     <button id="pwRemove" hidden>パスコードを解除</button>
     <button id="lockNow" hidden>今すぐロック</button>
@@ -1686,6 +1691,21 @@ function renderBuy(m) {
     return [`${y}年${k === 0 && last ? "（途中）" : ""}`, dshortW(`${y}-${lo[0]}`), dshortW(`${y}-${hi[0]}`), sPct(hi[1] / lo[1] - 1, 1), sPct(end[1] / lo[1] - 1, 1)];
   });
   $("buyTable").replaceChildren(table(["年", "一番安い日", "一番高い日", "高い日の差", "年末の差"], rows, [3, 4]));
+  // 今（最新日）の円換算の値を、それぞれの年の値幅と比べる（位置：0%＝その年の最安値、100%＝最高値）
+  const cy = m.dates[m.dates.length - 1].slice(0, 4);
+  const now = byYear.get(cy), cur = now && now[now.length - 1];
+  if (!cur) { $("buyNowH").textContent = ""; $("buyNow").replaceChildren(); return; }
+  const pos = (x) => Math.max(0, Math.min(100, x * 100));
+  const nrows = years.map(y => {
+    const { lo, hi } = info.get(y), p = (cur[1] - lo[1]) / (hi[1] - lo[1] || 1);
+    const bar = el("span", { class: "posbar" }), fill = el("span"); fill.style.width = pos(p) + "%"; bar.append(fill);
+    const f = (r) => ({ text: sPct(r, 1), cls: r < 0 && sPct(r, 1) !== "0.0%" ? "neg" : "" });
+    return [`${y}年${y === cy ? "（今年）" : ""}`, f(cur[1] / lo[1] - 1), f(cur[1] / hi[1] - 1),
+      p < 0 ? "最安値より下" : p > 1 ? "最高値より上" : `${Math.round(p * 100)}%`, bar];
+  });
+  $("buyNowH").textContent = `今（${dshortW(`${cy}-${cur[0]}`)}）の値は、それぞれの年と比べてどこにいるか`;
+  $("buyNow").replaceChildren(table(["年", "最安値から", "最高値から", "位置", ""], nrows, [1, 2, 3]),
+    el("p", { class: "muted" }, "位置：0%＝その年の一番安い値、100%＝一番高い値。低いほど、その年と比べて安く買える水準。"));
 }
 
 function renderHistTable(m) {
