@@ -308,7 +308,7 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
       <div class="chart" id="ddLine"></div>
       <div class="legend" id="ddLegend"></div>
       <div class="scroll" id="ddTable" style="margin-top:6px"></div>
-      <p class="muted">その年の1月1日からその日までの最高値を 0% として、何%下がっているか。年ごとに1月→12月で重ねています（前営業日の終値）。</p>
+      <p class="muted">その年の1月1日からその日までの最高値を 0% として、何%下がっているか。今年（途中）と過去3年を1月→12月で重ねています（前営業日の終値）。</p>
     </section>
 
     <section class="card" id="buyCard" hidden>
@@ -352,7 +352,7 @@ footer button { appearance: none; border: 0; background: none; color: var(--text
 
   <footer>
     データはこの端末の中だけで処理され、どこにも送信されません。<br>
-    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2027-01-02d<br>
+    保存先：<span id="storeKind">—</span>　パスコード：<span id="pwState">—</span>　版：2027-01-02e<br>
     <button id="pwSet">パスコードを設定</button>
     <button id="pwRemove" hidden>パスコードを解除</button>
     <button id="lockNow" hidden>今すぐロック</button>
@@ -1618,11 +1618,11 @@ function renderDD(m) {
     peak = Math.max(peak, x);
     byYear.get(y).set(d.slice(5), x / peak - 1);
   });
-  const years = [...byYear.keys()].sort().slice(-3).reverse();   // 今年・前年・前々年
+  const years = [...byYear.keys()].sort().slice(-4).reverse();   // 今年（途中）＋過去3年
   if (!years.length) { card.hidden = true; return; }
   card.hidden = false;
   const axis = []; for (let t = Date.UTC(2000, 0, 1); t < Date.UTC(2001, 0, 1); t += 864e5) axis.push(new Date(t).toISOString().slice(0, 10));   // うるう年の1年分
-  const colors = ["var(--s1)", "var(--s2)", "var(--s7)"];
+  const colors = ["var(--s1)", "var(--s2)", "var(--s7)", "var(--s4)"];
   const series = years.map((y, k) => ({ name: `${y}年`, color: colors[k], vals: axis.map(d => { const r = byYear.get(y).get(d.slice(5)); return r === undefined ? NaN : r; }) }));
   lineChart($("ddLine"), axis, series, {
     label: "S&P500 ドローダウン（年ごと）", fmtAxis: (x) => (x * 100).toFixed(0) + "%", baseline: 0, height: 190, left: 40,
@@ -1634,13 +1634,13 @@ function renderDD(m) {
   const rows = years.map(y => {
     const e = [...byYear.get(y)], last = e[e.length - 1], worst = e.reduce((a, b) => b[1] < a[1] ? b : a);
     const f = (r) => ({ text: sPct(r, 1), cls: r < 0 && sPct(r, 1) !== "0.0%" ? "neg" : "" });
-    return [`${y}年`, f(last[1]), f(worst[1]), dshortW(`${y}-${worst[0]}`)];
+    return [`${y}年${y === m.dates[m.dates.length - 1].slice(0, 4) ? "（途中）" : ""}`, f(last[1]), f(worst[1]), dshortW(`${y}-${worst[0]}`)];
   });
   $("ddTable").replaceChildren(table(["年", "最新・年末", "最大の下落", "その日"], rows, [1, 2]));
 }
 
 /* S&P500 いつ買うと良かったか：円換算の値（S&P500×ドル円）が、その年の最安値より何%高いか。年ごとに1月→12月で重ねる。
-   今年の記録が少ない（20日未満）ときは、完了した直近3年 */
+   今年（途中）＋過去3年 */
 function renderBuy(m) {
   const card = $("buyCard"), find = (re) => (m.indicators || []).find(n => re.test(n));
   const spN = find(/S&P\s*500/i), fxN = find(/米ドル|ドル\s*\/?\s*円|USD/i);
@@ -1652,9 +1652,7 @@ function renderBuy(m) {
     const y = d.slice(0, 4); if (!byYear.has(y)) byYear.set(y, []);
     byYear.get(y).push([d.slice(5), a[i] * b[i]]);
   });
-  let years = [...byYear.keys()].sort();
-  if (years.length > 1 && byYear.get(years[years.length - 1]).length < 20) years.pop();   // 年が明けたばかりの今年は外す
-  years = years.slice(-3).reverse();
+  const years = [...byYear.keys()].sort().slice(-4).reverse();   // 今年（途中）＋過去3年
   if (!years.length) { card.hidden = true; return; }
   card.hidden = false;
   const info = new Map(years.map(y => {
@@ -1662,7 +1660,7 @@ function renderBuy(m) {
     return [y, { e, lo, hi, map: new Map(e.map(([md, v]) => [md, v / lo[1] - 1])) }];
   }));
   const axis = []; for (let t = Date.UTC(2000, 0, 1); t < Date.UTC(2001, 0, 1); t += 864e5) axis.push(new Date(t).toISOString().slice(0, 10));
-  const colors = ["var(--s1)", "var(--s2)", "var(--s7)"];
+  const colors = ["var(--s1)", "var(--s2)", "var(--s7)", "var(--s4)"];
   const series = years.map((y, k) => ({ name: `${y}年`, color: colors[k], vals: axis.map(d => info.get(y).map.get(d.slice(5)) ?? NaN) }));
   lineChart($("buyLine"), axis, series, {
     label: "S&P500（円換算）その年の最安値からの高さ", fmtAxis: (x) => (x * 100).toFixed(0) + "%", baseline: 0, height: 190, left: 40,
